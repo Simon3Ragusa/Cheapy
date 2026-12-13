@@ -1,0 +1,172 @@
+#include 'actions/text'
+#include 'actions/web'
+
+#define name FinanceTracker
+#define color green
+#define glyph creditCard
+
+// Generic template: no personal data and no token. The two answers below are filled in on the iPhone when
+// the user imports it and stay only in that configured copy.
+#question profileAnswer "Incolla il codice di configurazione di FinanceTracker (il più recente nei Messaggi salvati) / Paste the FinanceTracker setup code (the newest in Saved Messages)" ""
+#question replyAnswer "Incolla tutta la risposta di BotFather con il token / Paste the whole BotFather reply with the token" ""
+
+const setup = text(profileAnswer)
+const reply = text(replyAnswer)
+
+const profile = getDictionary(setup)
+const profileType = getValue(profile, "type")
+const version = getValue(profile, "v")
+const chat = getValue(profile, "chat")
+const botID = getValue(profile, "bot_id")
+const botName = getValue(profile, "bot")
+const choices = getValue(profile, "categories")
+
+if profileType.text != "financetracker.iphone" {
+    alert("Il primo campo non è un codice di FinanceTracker. Reinstalla il comando e incolla il codice più recente dei Messaggi salvati. / The first answer is not a FinanceTracker code. Reinstall the shortcut and paste the newest code from Saved Messages.")
+    stop()
+}
+if version.number != 2 {
+    alert("Codice di un’altra versione. In FinanceTracker (Impostazioni → Telegram) invia di nuovo il codice e reinstalla il comando. / Code from another version. In FinanceTracker (Settings → Telegram) send the code again and reinstall the shortcut.")
+    stop()
+}
+const chatText = text("{chat}")
+const validChat = matchText("^-[1-9][0-9]*$", chatText)
+const botIDText = text("{botID}")
+const validBot = matchText("^[1-9][0-9]*$", botIDText)
+if !validChat {
+    alert("Codice senza chat delle spese. / The code has no expenses chat.")
+    stop()
+}
+if !validBot {
+    alert("Codice senza bot. / The code has no bot.")
+    stop()
+}
+if !choices {
+    alert("Codice senza categorie. / The code has no categories.")
+    stop()
+}
+
+// Exactly one distinct token in the pasted reply (a token has a letter after the colon: a time like 10:15 is not one).
+const found = matchText("(?<![A-Za-z0-9_:-])[0-9]+:[A-Za-z0-9_-]*[A-Za-z_-][A-Za-z0-9_-]*(?![A-Za-z0-9_-])", reply)
+@token = ""
+@ambiguous = 0
+for candidate in found {
+    if !@token {
+        @token = @candidate
+    } else {
+        if @candidate != @token {
+            @ambiguous = 1
+        }
+    }
+}
+if !@token {
+    alert("Nella risposta di BotFather non c’è un token. Reinstalla il comando e incolla tutto il messaggio di BotFather che contiene il token. / There is no token in the BotFather reply. Reinstall the shortcut and paste the whole BotFather message with the token.")
+    stop()
+}
+if @ambiguous == 1 {
+    alert("Hai incollato più token diversi. Reinstalla il comando e incolla una sola risposta di BotFather. / You pasted several different tokens. Reinstall the shortcut and paste a single BotFather reply.")
+    stop()
+}
+// The number before ":" is the bot's id: the token must belong to the bot added to the chat.
+const sameBot = matchText("^{botIDText}:", @token)
+if !sameBot {
+    alert("Questo token è di un altro bot, non di @{botName}. Reinstalla il comando con la risposta di BotFather per @{botName}. / This token belongs to another bot, not @{botName}. Reinstall the shortcut with the BotFather reply for @{botName}.")
+    stop()
+}
+
+const locale = getValue(profile, "locale")
+@categoryPrompt = "Categoria"
+@amountPrompt = "Importo"
+@notePrompt = "Nota (facoltativa)"
+@sent = "Movimento inviato"
+@testItem = "🧪 Prova invio (non è un movimento)"
+@testText = "📒 FinanceTracker: prova dal comando iPhone. Messaggio ignorato dall’importazione."
+@testSent = "Prova inviata: controlla la chat delle spese."
+@badToken = "Telegram non accetta il token: forse è stato revocato. Reinstalla il comando con la risposta più recente di BotFather."
+@wrongBot = "Il token non è di @{botName}. Reinstalla il comando con la risposta di BotFather per @{botName}."
+@refused = "Telegram ha rifiutato l’invio, niente è stato registrato. In FinanceTracker → Impostazioni → Telegram aggiungi di nuovo il bot alla chat. Dettaglio:"
+@unknown = "Non so se il movimento è arrivato. Controlla la chat delle spese prima di riprovare, per non registrarlo due volte."
+if locale.text == "en" {
+    @categoryPrompt = "Category"
+    @amountPrompt = "Amount"
+    @notePrompt = "Note (optional)"
+    @sent = "Entry sent"
+    @testItem = "🧪 Test send (not an entry)"
+    @testText = "📒 FinanceTracker: test from the iPhone shortcut. Ignored by the import."
+    @testSent = "Test sent: check the expenses chat."
+    @badToken = "Telegram does not accept the token: it may have been revoked. Reinstall the shortcut with the newest BotFather reply."
+    @wrongBot = "The token is not for @{botName}. Reinstall the shortcut with the BotFather reply for @{botName}."
+    @refused = "Telegram refused to send, nothing was recorded. In FinanceTracker → Settings → Telegram add the bot to the chat again. Detail:"
+    @unknown = "Not sure the entry arrived. Check the expenses chat before trying again, so it is not recorded twice."
+}
+
+@options = choices
+@options += @testItem
+const category = chooseFromList(@options, @categoryPrompt)
+if !category {
+    stop()
+}
+@message = @testText
+const isTest = matchText("^🧪", "{category}")
+if !isTest {
+    const amount = prompt(@amountPrompt, "Number")
+    if amount.number <= 0 {
+        alert("Inserisci un importo positivo. / Enter a positive amount.")
+        stop()
+    }
+    const rawAmount = text("{amount}")
+    const validAmount = matchText("^[0-9]+([.,][0-9][0-9]?)?$", rawAmount)
+    if !validAmount {
+        alert("Usa al massimo due decimali, senza separatori delle migliaia. / Use up to two decimals, without thousands separators.")
+        stop()
+    }
+    @amountText = replaceText(",", ".", rawAmount)
+    const wholeAmount = matchText("^[0-9]+$", rawAmount)
+    if wholeAmount {
+        @amountText = "{@amountText}.00"
+    }
+    const enteredNote = prompt(@notePrompt)
+    const note = trimWhitespace(enteredNote)
+    @message = "{category}, {@amountText}"
+    if note {
+        if note contains ";" {
+            alert("Togli il punto e virgola dalla nota. / Remove the semicolon from the note.")
+            stop()
+        }
+        @message = "{@message}, {note}"
+    }
+}
+
+// Before sending: the token still works and is the expected bot's.
+const meResult = jsonRequest("https://api.telegram.org/bot{@token}/getMe", "POST", {"check": "1"})
+const me = getDictionary(meResult)
+const meOK = getValue(me, "ok")
+if meOK.number != 1 {
+    alert(@badToken)
+    stop()
+}
+const meResultFields = getValue(me, "result")
+const meBot = getDictionary(meResultFields)
+const meID = getValue(meBot, "id")
+if meID.number != botID.number {
+    alert(@wrongBot)
+    stop()
+}
+
+const result = jsonRequest("https://api.telegram.org/bot{@token}/sendMessage", "POST", {"chat_id": "{chatText}", "text": "{@message}"})
+const response = getDictionary(result)
+const accepted = getValue(response, "ok")
+if accepted.number != 1 {
+    const detail = getValue(response, "description")
+    if detail {
+        alert("{@refused} {detail}")
+    } else {
+        alert(@unknown)
+    }
+    stop()
+}
+if isTest {
+    showNotification(@testSent, "FinanceTracker", false)
+} else {
+    showNotification(@sent, "FinanceTracker", false)
+}

@@ -199,8 +199,15 @@ func cellDate(v string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// ReadTransactions reads the Transactions sheet of a statement (no error if the file does not exist).
+// ReadTransactions reads the Transactions sheet of a statement (no error if the file does not exist);
+// rows it cannot interpret are skipped, so it is only for showing data, never for rewriting it.
 func ReadTransactions(path string, categories []Category) ([]Transaction, error) {
+	return readTransactions(path, categories, false)
+}
+
+// readTransactions with `strict`: a row with data that cannot be interpreted is an error instead of being
+// skipped (only truly empty rows are), as are missing Date/Category/Amount columns.
+func readTransactions(path string, categories []Category, strict bool) ([]Transaction, error) {
 	f, err := excelize.OpenFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -239,6 +246,13 @@ func ReadTransactions(path string, categories []Category) ([]Transaction, error)
 			}
 		}
 	}
+	if strict {
+		for _, c := range []int{colDate, colCategory, colAmount} {
+			if _, ok := idx[c]; !ok {
+				return nil, fmt.Errorf("%s: %s", filepath.Base(path), i18n.T("err.no_tx_column", i18n.T(colKey(c))))
+			}
+		}
+	}
 	get := func(r []string, col int, def string) string {
 		if i, ok := idx[col]; ok && i < len(r) && r[i] != "" {
 			return r[i]
@@ -246,14 +260,14 @@ func ReadTransactions(path string, categories []Category) ([]Transaction, error)
 		return def
 	}
 	var out []Transaction
-	for _, r := range rows[1:] {
+	for n, r := range rows[1:] {
 		date, ok := cellDate(get(r, colDate, ""))
 		amt, cat := strings.TrimSpace(get(r, colAmount, "")), strings.TrimSpace(get(r, colCategory, ""))
-		if !ok || amt == "" || cat == "" {
-			continue
-		}
 		amount, err := strconv.ParseFloat(amt, 64)
-		if err != nil {
+		if !ok || cat == "" || err != nil || strict && (math.IsNaN(amount) || math.IsInf(amount, 0)) {
+			if strict && strings.TrimSpace(strings.Join(r, "")) != "" {
+				return nil, fmt.Errorf("%s: %s", filepath.Base(path), i18n.T("err.bad_tx_row", n+2))
+			}
 			continue
 		}
 		typ := parseLabel("type", get(r, colType, ""))

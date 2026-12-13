@@ -16,8 +16,8 @@
 </div>
 
 App per tenere traccia di spese e guadagni, anche scritti in una chat Telegram o con un comando rapido
-dall'iPhone. Mostra quanto puoi spendere ogni giorno fino al prossimo stipendio, il budget, le revisioni del saldo
-e il confronto con l'estratto della banca. Funziona su **Windows** e **Mac**, in **italiano** o **inglese**, e i
+dall'iPhone. Mostra quanto puoi spendere ogni giorno fino al prossimo stipendio, il budget e le revisioni del saldo.
+Funziona su **Windows** e **Mac**, in **italiano** o **inglese**, e i
 dati restano solo sul tuo computer.
 
 ## Installazione
@@ -30,19 +30,18 @@ Un comando, una volta sola. Dopo, l'app si aggiorna da sola: quando esce una ver
 curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash
 ```
 
-Con `| bash -s browser` installi invece la versione che si apre in Safari/Chrome, con `| bash -s both` tutte e due.
-
 **Windows**: apri PowerShell (tasto Windows, «PowerShell») e incolla:
 
 ```powershell
 irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex
 ```
 
-Per avere anche la versione browser:
-`& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1))) -Browser`
-
 Al primo avvio una configurazione guidata ti chiede lingua, saldo, giorno dello stipendio, categorie e spese fisse.
 Lo stesso comando serve anche per reinstallare o riparare l'app: i dati non vengono toccati.
+
+> **Usi la versione browser?** Non viene più pubblicata. Chiudila (la finestra nera o quella del Terminale),
+> poi esegui il comando qui sopra per il tuo computer. L'app usa la stessa cartella dei dati, quindi ritrovi
+> tutto com'era: niente viene spostato o cancellato in automatico e la vecchia versione browser resta dov'è.
 
 > L'app non è firmata con un certificato Apple o Microsoft (costano). Per questo si installa con il comando
 > e non scaricando il file dal browser: così il sistema non la blocca. Il comando scarica sempre dalle
@@ -63,18 +62,18 @@ Lo stesso comando serve anche per reinstallare o riparare l'app: i dati non veng
   quando una categoria arriva a una soglia.
 - **Revisione**: inserisci il saldo reale del conto; l'app mostra la differenza con la sua stima e può
   registrarla come rettifica. I movimenti cambiati dopo una revisione vengono segnalati.
-- **Confronto con la banca**: apri la lista movimenti scaricata dalla banca (CSV o Excel). L'app mostra cosa c'è in
+- **Confronto con la banca** (*temporaneamente sospeso*: per ora non disponibile nell'app): apri la lista movimenti scaricata dalla banca (CSV o Excel). L'app mostra cosa c'è in
   banca ma non nell'app (e lo aggiunge con un clic) e viceversa.
 - **Costi fissi**: affitto, abbonamenti… registrati da soli ogni mese nel giorno indicato.
 
 ## Telegram e iPhone (facoltativo)
 
-1. **Collegare Telegram** (Impostazioni → Telegram): servono `api_id` e `api_hash`, che crei una volta su
-   [my.telegram.org](https://my.telegram.org) → *API development tools*. Poi fai l'accesso col tuo numero e scegli
-   la chat delle spese.
-2. **Comando rapido per iPhone**: crea un bot con [@BotFather](https://t.me/BotFather) (`/newbot`) e incolla il
-   token in Impostazioni → Telegram → *Comando rapido per iPhone*. L'app crea il canale per le spese e ci aggiunge
-   il bot. Poi segui la [guida al comando rapido](docs/comando-rapido.md).
+1. **Collegare Telegram** (Impostazioni → Telegram): inquadra il codice QR col telefono (Telegram →
+   Impostazioni → Dispositivi → Collega dispositivo desktop), oppure accedi col numero e il codice. Poi scegli la chat
+   delle spese. Puoi farlo anche più tardi: la configurazione iniziale lo propone alla fine.
+2. **Widget per iPhone**: crea un bot con [@BotFather](https://t.me/BotFather) (`/newbot`) e scrivi il suo @username
+   in Impostazioni → Telegram → *Widget per iPhone*. L'app aggiunge il bot alla chat delle spese e manda il codice di
+   configurazione ai tuoi Messaggi salvati. Il token va solo nel comando sull'iPhone. Segui la [guida al widget](docs/comando-rapido.md).
 
 ### Formato dei messaggi
 
@@ -84,8 +83,7 @@ Categoria, importo, note
 
 - La categoria è riconosciuta per nome o alias (maiuscole indifferenti): `spesa, 12,50, Esselunga`.
 - Il segno dell'importo è ignorato: spesa o guadagno lo decide la categoria.
-- Decimali: `12.50` oppure `12,50`. Con `;` come separatore non ci sono ambiguità: `Spesa; 12,50; pane`
-  (è il formato del comando rapido).
+- Separa i tre campi con le virgole. Decimali: `12.50` oppure `12,50`, per esempio `Spesa, 12,50, pane`.
 - Migliaia: in italiano `1.500` e `1.500,75`; in inglese `1,500` e `1,500.75`.
 - Le note sono facoltative.
 
@@ -112,8 +110,8 @@ reinstallare non li tocca. Solo il tuo utente può leggerli.
   Excel, l'app legge la modifica. Tieni il file chiuso in Excel mentre l'app salva.
 - **Backup**: a ogni avvio (al massimo uno al giorno) l'app salva uno zip di impostazioni ed estratti nella
   sottocartella `backup`, tenendo gli ultimi 14. La sessione Telegram non finisce mai nei backup.
-- **Credenziali**: `api_id`/`api_hash` e token del bot stanno solo in `settings.json`, mai nel codice. Il file di
-  sessione dà accesso al tuo account Telegram: non condividerlo.
+- **Credenziali**: il token del bot sta solo in `settings.json`. Il file di sessione dà accesso al tuo account
+  Telegram: non condividerlo. Il codice QR di accesso viene disegnato dall'app, senza servizi esterni.
 
 ## Privacy e sicurezza
 

@@ -38,8 +38,8 @@ export function CompleteSetup(arg1) {
   return window['go']['main']['App']['CompleteSetup'](arg1);
 }
 
-export function ConfigureShortcut(arg1, arg2) {
-  return window['go']['main']['App']['ConfigureShortcut'](arg1, arg2);
+export function ConfigureShortcut(arg1) {
+  return window['go']['main']['App']['ConfigureShortcut'](arg1);
 }
 
 export function ConfirmExport(arg1) {
@@ -68,6 +68,10 @@ export function DisconnectShortcut() {
 
 export function EditTransaction(arg1, arg2, arg3) {
   return window['go']['main']['App']['EditTransaction'](arg1, arg2, arg3);
+}
+
+export function IPhoneProfile() {
+  return window['go']['main']['App']['IPhoneProfile']();
 }
 
 export function Info() {
@@ -126,12 +130,12 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
-export function SaveTelegramCredentials(arg1, arg2) {
-  return window['go']['main']['App']['SaveTelegramCredentials'](arg1, arg2);
-}
-
 export function SendReport(arg1) {
   return window['go']['main']['App']['SendReport'](arg1);
+}
+
+export function SendShortcutCode() {
+  return window['go']['main']['App']['SendShortcutCode']();
 }
 
 export function SetBetaUpdates(arg1) {
@@ -154,12 +158,24 @@ export function TelegramChooseChat(arg1) {
   return window['go']['main']['App']['TelegramChooseChat'](arg1);
 }
 
+export function TelegramCreateChannel() {
+  return window['go']['main']['App']['TelegramCreateChannel']();
+}
+
 export function TelegramLogOut() {
   return window['go']['main']['App']['TelegramLogOut']();
 }
 
 export function TelegramPassword(arg1) {
   return window['go']['main']['App']['TelegramPassword'](arg1);
+}
+
+export function TelegramQR() {
+  return window['go']['main']['App']['TelegramQR']();
+}
+
+export function TelegramQRCancel() {
+  return window['go']['main']['App']['TelegramQRCancel']();
 }
 
 export function TelegramSendCode(arg1) {

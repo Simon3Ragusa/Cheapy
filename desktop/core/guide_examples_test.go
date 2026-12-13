@@ -12,7 +12,9 @@ func TestGuideExamples(t *testing.T) {
 		"Cibo fuori, 12,50, pizza":   12.5,
 		"spesa, 23.40, supermercato": 23.4,
 		"Stipendio, 1500":            1500,
-		"Spesa; 12,50; pane":         12.5,
+		"Spesa, 12,50, pane":         12.5, // README and shortcut guide: commas, decimal comma
+		"spesa, 12,50, Esselunga":    12.5,
+		"Spesa, 12,5, pane":          12.5,
 	} {
 		p := ParseMessage(1, time.Now(), text, cats)
 		if p.Error != "" || p.Category == nil || p.Amount != want {

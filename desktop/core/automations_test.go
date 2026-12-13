@@ -2,6 +2,7 @@ package core
 
 import (
 	"archive/zip"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -121,5 +122,70 @@ func TestDailyBackup(t *testing.T) {
 	if !strings.Contains(all, "Estratti/EstrattoConto_Novembre2026.xlsx") || !strings.Contains(all, "data/categorie.json") ||
 		strings.Contains(all, "session") {
 		t.Errorf("content: %v", names)
+	}
+}
+
+func TestListDir(t *testing.T) {
+	d := filepath.Join(t.TempDir(), "a[1]")
+	os.Mkdir(d, 0o700)
+	for _, n := range []string{"b.json", "a.json", "c.xlsx"} {
+		os.WriteFile(filepath.Join(d, n), nil, 0o600)
+	}
+	got, err := listDir(d, ".json")
+	equal(t, "brackets", []any{err, got}, []any{nil, []string{filepath.Join(d, "a.json"), filepath.Join(d, "b.json")}})
+	got, err = listDir(filepath.Join(d, "manca"), ".json")
+	if got != nil || err != nil {
+		t.Errorf("missing dir: %v %v", got, err)
+	}
+	if _, err = listDir(filepath.Join(d, "a.json"), ".json"); err == nil {
+		t.Error("unreadable dir: want error")
+	}
+}
+
+func TestDailyBackupSecretsAndRetry(t *testing.T) {
+	s := emptyService(t)
+	data := s.Store.DataDir()
+	orig := `{"api_hash":"HASHFINTO","bot_token":"123:TOKENFINTO","chiave_futura":{"x":1},"api_id":42}`
+	settings := filepath.Join(data, "settings.json")
+	os.WriteFile(settings, []byte(orig), 0o600)
+	os.WriteFile(filepath.Join(data, "finta.gotd.json"), []byte(`{"auth":"SESSIONEFINTA"}`), 0o600)
+	broken := filepath.Join(data, "zz_rotto.json")
+	os.Mkdir(broken, 0o700) // matches *.json but cannot be read as a file
+	day := time.Date(2026, 11, 20, 9, 0, 0, 0, time.Local)
+
+	if p, err := s.Store.DailyBackup(s.Settings, day); err == nil || p != "" {
+		t.Fatalf("unreadable file: want error, got %q %v", p, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(s.Store.BackupDir(), "*")); len(left) != 0 {
+		t.Fatalf("leftovers after failure: %v", left)
+	}
+
+	os.Remove(broken)
+	p, err := s.Store.DailyBackup(s.Settings, day)
+	if err != nil || p == "" {
+		t.Fatalf("retry: %q %v", p, err)
+	}
+	z, err := zip.OpenReader(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	var got string
+	for _, f := range z.File {
+		if strings.Contains(f.Name, "gotd") {
+			t.Errorf("session in backup: %s", f.Name)
+		}
+		if f.Name == "data/settings.json" {
+			r, _ := f.Open()
+			b, _ := io.ReadAll(r)
+			r.Close()
+			got = string(b)
+		}
+	}
+	if strings.Contains(got, "FINTO") || !strings.Contains(got, `"chiave_futura"`) || !strings.Contains(got, `"api_id": 42`) {
+		t.Errorf("settings in backup: %s", got)
+	}
+	if b, _ := os.ReadFile(settings); string(b) != orig {
+		t.Errorf("original changed: %s", b)
 	}
 }

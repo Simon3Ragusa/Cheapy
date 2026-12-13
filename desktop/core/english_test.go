@@ -38,6 +38,8 @@ func TestEnglishParser(t *testing.T) {
 		note   string
 	}{
 		"Groceries, 12.50, bread":        {12.5, "bread"},
+		"Groceries, 12,50, bread":        {12.5, "bread"}, // README: "12.50 or 12,50"
+		"Groceries, 12.5, bread":         {12.5, "bread"},
 		"groceries, 12, ":                {12, ""},
 		"Salary, 1,500, ":                {1500, ""},
 		"Salary, 1,500.75, June":         {1500.75, "June"},

@@ -13,8 +13,7 @@ quasi tutta la sicurezza dipende da poche abitudini. Sono queste.
 2. **Non condividere la cartella dei dati dell'app** (Impostazioni → Dati e cartelle → *Impostazioni,
    revisioni e backup*). Oltre alle impostazioni contiene l'accesso al tuo Telegram. Se ti serve aiuto,
    usa *Segnala un problema*: non mandare mai i file.
-3. **Non condividere `FinanceTracker.json`** (il file del comando rapido su iCloud Drive) né screenshot della
-   configurazione del comando: contengono la chiave del tuo bot.
+3. **Tieni per te la copia configurata del comando rapido** e le schermate che mostrano la chiave del bot.
 4. **Il canale delle spese è solo tuo.** Non aggiungere altre persone: vedrebbero tutte le tue spese.
 5. **Installa e aggiorna solo dal comando ufficiale o dalle
    [release di questo repository](https://github.com/Simon3Ragusa/FinanceTracker/releases).** L'installer
@@ -30,7 +29,7 @@ quasi tutta la sicurezza dipende da poche abitudini. Sono queste.
 |---|---|
 | Hai dato il codice di Telegram a qualcuno | Subito: Telegram → Impostazioni → Dispositivi → *Termina tutte le altre sessioni*. Poi attiva la verifica in due passaggi (Impostazioni → Privacy e sicurezza). |
 | Hai perso o venduto il computer, o qualcuno ha copiato la cartella dei dati | Telegram → Impostazioni → Dispositivi → chiudi la sessione «FinanceTracker». Da quel momento la copia non serve più a niente. Sul computer nuovo ricollega Telegram. |
-| La chiave del bot è finita in giro (file o screenshot condivisi) | In Telegram apri @BotFather → `/revoke` sul tuo bot. Poi in FinanceTracker *Scollega il bot*, collegalo con la chiave nuova e aggiorna `FinanceTracker.json`. |
+| La chiave del bot è finita in giro (file o screenshot condivisi) | In Telegram apri @BotFather → `/revoke` sul tuo bot. Elimina il comando sull'iPhone e reinstallalo incollando la nuova risposta di BotFather. In FinanceTracker non cambia niente. |
 | Nel canale compaiono spese che non hai scritto tu | È il segnale di una chiave del bot esposta: come sopra. Le spese finte le scarti nell'export. |
 | Qualcuno ti manda una "versione nuova" dell'app | Non aprirla. Gli aggiornamenti li propone l'app da sola. |
 

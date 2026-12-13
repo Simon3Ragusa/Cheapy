@@ -30,6 +30,40 @@ func (s *Service) forget(ym YearMonth) {
 	s.mu.Unlock()
 }
 
+// readMonth reads the month for a rewrite: strictly and bypassing the cache. A month without a file is empty;
+// a folder, file or row that cannot be read is an error, because rewriting would lose what was not read.
+func (s *Service) readMonth(ym YearMonth) ([]Transaction, error) {
+	dir := s.OutputDir()
+	if _, err := os.ReadDir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	return readTransactions(MonthFile(dir, ym), s.Categories, true)
+}
+
+// monthTxs: the transactions of one month, kept in the order of the months.
+type monthTxs struct {
+	ym  YearMonth
+	txs []Transaction
+}
+
+// readAllMonths: every statement read strictly with `cats` (the types of rows without one), before anything
+// is written or migrated.
+func (s *Service) readAllMonths(cats []Category) ([]monthTxs, error) {
+	dir := s.OutputDir()
+	if _, err := os.ReadDir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var out []monthTxs
+	for _, ym := range s.AvailableMonths() {
+		txs, err := readTransactions(MonthFile(dir, ym), cats, true)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, monthTxs{ym, txs})
+	}
+	return out, nil
+}
+
 // write saves the month; a month left without transactions loses its file, so it is no longer listed.
 func (s *Service) write(ym YearMonth, txs []Transaction) error {
 	path := MonthFile(s.OutputDir(), ym)
@@ -145,7 +179,10 @@ func (s *Service) AddTransactions(txs []Transaction) ([]YearMonth, int, error) {
 }
 
 func (s *Service) add(ym YearMonth, txs []Transaction) (int, error) {
-	existing := s.MonthTransactions(ym)
+	existing, err := s.readMonth(ym)
+	if err != nil {
+		return 0, err
+	}
 	refs := map[string]bool{}
 	for _, m := range existing {
 		if m.Ref != "" {
@@ -193,7 +230,10 @@ func (s *Service) AddFromBank(txs []Transaction) ([]YearMonth, int, error) {
 // DeleteTransaction deletes a transaction; a fixed cost is set to zero and marked "cancelled"
 // (the row must stay, otherwise the next export would record it again).
 func (s *Service) DeleteTransaction(ym YearMonth, ref string) error {
-	txs := s.MonthTransactions(ym)
+	txs, err := s.readMonth(ym)
+	if err != nil {
+		return err
+	}
 	i := slices.IndexFunc(txs, func(m Transaction) bool { return m.Ref == ref })
 	if i < 0 {
 		return nil
@@ -221,7 +261,10 @@ func (s *Service) EditTransaction(old, edited Transaction) error {
 	if edited.Source == "" {
 		edited.Source = old.Source
 	}
-	txs := s.MonthTransactions(old.Month())
+	txs, err := s.readMonth(old.Month())
+	if err != nil {
+		return err
+	}
 	i := slices.IndexFunc(txs, func(m Transaction) bool { return m.Ref == old.Ref })
 	if i < 0 {
 		return i18n.Err("err.tx_not_found")
@@ -233,8 +276,12 @@ func (s *Service) EditTransaction(old, edited Transaction) error {
 			return err
 		}
 	} else {
-		// destination month first: if it fails, the transaction stays where it was
-		if err := s.write(edited.Month(), append(s.MonthTransactions(edited.Month()), edited)); err != nil {
+		// both months read before writing; destination first: if it fails, the transaction stays where it was
+		dest, err := s.readMonth(edited.Month())
+		if err != nil {
+			return err
+		}
+		if err := s.write(edited.Month(), append(dest, edited)); err != nil {
 			return err
 		}
 		if err := s.write(old.Month(), slices.Delete(txs, i, i+1)); err != nil {
@@ -256,10 +303,19 @@ func (s *Service) ApplyMonthFixedCosts(ym YearMonth) (int, error) {
 }
 
 // RewriteAll rewrites every statement (after changes to the categories); `rename`: old -> new.
+// Every month is read before the first write: one unreadable file stops everything.
 func (s *Service) RewriteAll(rename map[string]string) error {
+	all, err := s.readAllMonths(s.Categories)
+	if err != nil {
+		return err
+	}
+	return s.rewriteAll(all, rename)
+}
+
+func (s *Service) rewriteAll(all []monthTxs, rename map[string]string) error {
 	types := categoryTypes(s.Categories)
-	for _, ym := range s.AvailableMonths() {
-		txs := s.MonthTransactions(ym)
+	for _, m := range all {
+		ym, txs := m.ym, m.txs
 		for i := range txs {
 			if n, ok := rename[txs[i].Category]; ok {
 				txs[i].Category = n
@@ -342,6 +398,21 @@ func (s *Service) applyRenames(rename map[string]string) error {
 // SaveCategories saves and, when needed (renames or type changes), rewrites the statements.
 func (s *Service) SaveCategories(c []Category, rename map[string]string) error {
 	old := categoryTypes(s.Categories)
+	changed := len(rename) > 0 || len(old) != len(c)
+	for _, x := range c {
+		if t, ok := old[x.Name]; !ok || t != x.Type {
+			changed = true
+		}
+	}
+	// statements read before saving anything (with the new categories, as the rewrite always did): an
+	// unreadable one leaves configuration and files as they were
+	var all []monthTxs
+	if changed {
+		var err error
+		if all, err = s.readAllMonths(c); err != nil {
+			return err
+		}
+	}
 	if err := s.Store.SaveCategories(c); err != nil {
 		return err
 	}
@@ -349,14 +420,8 @@ func (s *Service) SaveCategories(c []Category, rename map[string]string) error {
 	if err := s.applyRenames(rename); err != nil {
 		return err
 	}
-	changed := len(rename) > 0 || len(old) != len(c)
-	for _, x := range c {
-		if t, ok := old[x.Name]; !ok || t != x.Type {
-			changed = true
-		}
-	}
 	if changed {
-		return s.RewriteAll(rename)
+		return s.rewriteAll(all, rename)
 	}
 	return nil
 }
@@ -458,6 +523,7 @@ type ExportPreview struct {
 	Invalid        []ParsedMessage
 	AlreadyPresent int
 	FixedCosts     []Transaction
+	Channel        int64 // the chat it was read from: ConfirmExport refuses it for any other chat
 }
 
 // Anomalies: the messages to look at before saving (unknown category, not a transaction, odd amount).
@@ -567,7 +633,10 @@ func anomalyLines(pv *ExportPreview, mapping map[int64]string) []string {
 
 func tgRef(id int64) string { return fmt.Sprintf("TG-%d", id) }
 
-var ErrTelegramNotConfigured = i18n.Err("err.telegram_not_configured")
+var (
+	ErrTelegramNotConfigured = i18n.Err("err.telegram_not_configured")
+	ErrExportChatChanged     = i18n.Err("err.export_chat_changed")
+)
 
 // PrepareExport downloads the messages (new ones, or all of them if fromStart) and prepares the
 // preview, without writing anything.
@@ -584,7 +653,7 @@ func (s *Service) PrepareExport(fromStart bool) (*ExportPreview, error) {
 	if err != nil {
 		return nil, err
 	}
-	pv := &ExportPreview{Bookmark: bm, Last: bm, FromStart: fromStart}
+	pv := &ExportPreview{Bookmark: bm, Last: bm, FromStart: fromStart, Channel: s.Settings.Channel}
 	for _, m := range raw {
 		if m.ID > pv.Last.MsgID {
 			pv.Last = Bookmark{MsgID: m.ID, MessageDate: ISOMinutes(m.Date)}
@@ -642,6 +711,10 @@ func (s *Service) PrepareExport(fromStart bool) (*ExportPreview, error) {
 // ConfirmExport saves the transactions, then moves the bookmark forward and (if enabled) marks the
 // messages in the chat. `mapping`: msg_id -> category for the messages to map (unmapped ones are rejected).
 func (s *Service) ConfirmExport(pv *ExportPreview, mapping map[int64]string) (ExportResult, error) {
+	// message ids and bookmark belong to the preview's chat: never apply them to another one
+	if pv.Channel != s.Settings.Channel {
+		return ExportResult{}, ErrExportChatChanged
+	}
 	byName := map[string]Category{}
 	for _, c := range s.Categories {
 		byName[c.Name] = c

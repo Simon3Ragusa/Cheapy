@@ -1,87 +1,42 @@
 package chat
 
-// Telegram bot for the iPhone shortcut: the phone sends the expenses with the Bot API (the BotFather
-// token is enough), the app reads them from the same chat with the user's account.
+// Bot of the iPhone shortcut: the phone sends the expenses with the Bot API, the app reads them from the
+// same chat with the user's account. The desktop never sees the bot's token: it adds the bot by its public
+// @username, and the token goes only into the user's copy of the shortcut on the iPhone.
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
+	"crypto/rand"
+	"encoding/binary"
 	"regexp"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gotd/td/tg"
 
 	"FinanceTracker/i18n"
 )
 
-var reToken = regexp.MustCompile(`^\d{5,12}:[A-Za-z0-9_-]{30,50}$`)
-
-// ValidToken: the format of the BotFather tokens (123456789:AA...).
-func ValidToken(token string) bool { return reToken.MatchString(token) }
-
-var botAPI = "https://api.telegram.org"
-
 type Bot struct {
 	ID       int64  `json:"id"`
 	Username string `json:"username"`
-	Name     string `json:"first_name"`
 }
 
-func callBot(token, method string, params any, result any) error {
-	body, _ := json.Marshal(params)
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, botAPI+"/bot"+token+"/"+method, bytes.NewReader(body))
-	if err != nil {
-		return i18n.Err("bot.bad_token")
-	}
-	req.Header.Set("Content-Type", "application/json")
-	r, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return i18n.Err("bot.offline")
-	}
-	defer r.Body.Close()
-	var out struct {
-		OK          bool            `json:"ok"`
-		Description string          `json:"description"`
-		Result      json.RawMessage `json:"result"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&out); err != nil {
-		return i18n.Errorf("bot.bad_response", r.Status)
-	}
-	if !out.OK {
-		if r.StatusCode == http.StatusUnauthorized || r.StatusCode == http.StatusNotFound {
-			return i18n.Err("bot.unknown_token")
+var reBotName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$`)
+
+// BotUsername cleans what the user pasted (@name, t.me/name, https://t.me/name) and checks it looks like a
+// bot's username (BotFather requires the final "bot"). "" if it does not.
+func BotUsername(s string) string {
+	s = strings.TrimSpace(s)
+	for _, p := range []string{"https://", "http://", "t.me/", "telegram.me/", "@"} {
+		if len(s) >= len(p) && strings.EqualFold(s[:len(p)], p) {
+			s = s[len(p):]
 		}
-		return fmt.Errorf("Telegram: %s", out.Description)
 	}
-	if result != nil {
-		return json.Unmarshal(out.Result, result)
+	s = strings.TrimRight(s, "/")
+	if !reBotName.MatchString(s) {
+		return ""
 	}
-	return nil
-}
-
-// BotInfo checks the token and returns the bot.
-func BotInfo(token string) (Bot, error) {
-	var b Bot
-	if !ValidToken(token) {
-		return b, i18n.Err("bot.token_format")
-	}
-	err := callBot(token, "getMe", map[string]any{}, &b)
-	if err == nil && b.Username == "" {
-		err = i18n.Err("bot.not_a_bot")
-	}
-	return b, err
-}
-
-// SendAsBot sends a message in the chat as the bot (proof that the shortcut will work).
-func SendAsBot(token string, chatID int64, text string) error {
-	return callBot(token, "sendMessage", map[string]any{"chat_id": strconv.FormatInt(chatID, 10), "text": text}, nil)
+	return s
 }
 
 // alreadyDone: Telegram errors that mean "it is already so".
@@ -94,68 +49,73 @@ func alreadyDone(err error) bool {
 		strings.Contains(s, "BOT_ALREADY")
 }
 
-// ConnectBot adds the bot to the expenses chat (or to a new channel created with the user's account)
-// with the right to write. Returns the chat used.
-func (c *Client) ConnectBot(bot Bot, newChannel bool, title string) (Chat, error) {
+// resolveBot finds the bot by its public username (only a real bot); call it inside withCtx.
+func (c *Client) resolveBot(ctx context.Context, username string) (Bot, *tg.InputUser, error) {
+	r, err := c.api.ContactsResolveUsername(ctx, &tg.ContactsResolveUsernameRequest{Username: username})
+	if err != nil {
+		return Bot{}, nil, i18n.Errorf("bot.not_found", username)
+	}
+	for _, u := range r.Users {
+		if u, ok := u.(*tg.User); ok && strings.EqualFold(u.Username, username) {
+			if !u.Bot {
+				return Bot{}, nil, i18n.Errorf("bot.not_a_bot", username)
+			}
+			return Bot{u.ID, u.Username}, &tg.InputUser{UserID: u.ID, AccessHash: u.AccessHash}, nil
+		}
+	}
+	return Bot{}, nil, i18n.Errorf("bot.not_found", username)
+}
+
+// ResolveBot: the bot with this public username (its id goes into the iPhone setup code).
+func (c *Client) ResolveBot(username string) (Bot, error) {
+	var b Bot
+	err := c.withCtx(func(ctx context.Context) (err error) {
+		if err = c.authorized(ctx); err == nil {
+			b, _, err = c.resolveBot(ctx, username)
+		}
+		return
+	})
+	return b, err
+}
+
+func (c *Client) authorized(ctx context.Context) error {
+	s, err := c.cl.Auth().Status(ctx)
+	if err != nil {
+		return err
+	}
+	if !s.Authorized {
+		return ErrNotAuthenticated
+	}
+	return nil
+}
+
+// ConnectBot adds the bot (by its public username) to the expenses chat with the least rights it needs to
+// write there: in a channel an admin that can only post; in a group a plain member. Returns chat and bot.
+func (c *Client) ConnectBot(username string) (Chat, Bot, error) {
 	var ch Chat
+	var bot Bot
 	err := c.withCtx(func(ctx context.Context) error {
-		s, err := c.cl.Auth().Status(ctx)
+		if err := c.authorized(ctx); err != nil {
+			return err
+		}
+		if c.set.Channel == 0 {
+			return i18n.Err("bot.no_chat")
+		}
+		var err error
+		if ch, err = c.findChat(ctx, c.set.Channel); err != nil {
+			return err
+		}
+		b, user, err := c.resolveBot(ctx, username)
 		if err != nil {
 			return err
 		}
-		if !s.Authorized {
-			return ErrNotAuthenticated
-		}
-		if newChannel {
-			up, err := c.api.ChannelsCreateChannel(ctx, &tg.ChannelsCreateChannelRequest{Broadcast: true, Title: title,
-				About: i18n.T("bot.channel_about")})
-			if err != nil {
-				return i18n.Errorf("bot.create_failed", err)
-			}
-			var chats []tg.ChatClass
-			switch u := up.(type) {
-			case *tg.Updates:
-				chats = u.Chats
-			case *tg.UpdatesCombined:
-				chats = u.Chats
-			}
-			for _, x := range chats {
-				if k, ok := x.(*tg.Channel); ok {
-					ch = Chat{-1000000000000 - k.ID, k.Title, "channel", &tg.InputPeerChannel{ChannelID: k.ID, AccessHash: k.AccessHash}}
-				}
-			}
-			if ch.peer == nil {
-				return i18n.Err("bot.channel_missing")
-			}
-		} else {
-			if c.set.Channel == 0 {
-				return i18n.Err("bot.no_chat")
-			}
-			if ch, err = c.findChat(ctx, c.set.Channel); err != nil {
-				return err
-			}
-		}
-
-		r, err := c.api.ContactsResolveUsername(ctx, &tg.ContactsResolveUsernameRequest{Username: bot.Username})
-		if err != nil {
-			return i18n.Errorf("bot.not_found_err", bot.Username, err)
-		}
-		var user *tg.InputUser
-		for _, u := range r.Users {
-			if u, ok := u.(*tg.User); ok && u.ID == bot.ID {
-				user = &tg.InputUser{UserID: u.ID, AccessHash: u.AccessHash}
-			}
-		}
-		if user == nil {
-			return i18n.Errorf("bot.not_found", bot.Username)
-		}
-
+		bot = b
 		switch p := ch.peer.(type) {
 		case *tg.InputPeerChannel:
 			channel := &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}
 			if ch.Type == "channel" { // in a channel only admins can write
 				_, err = c.api.ChannelsEditAdmin(ctx, &tg.ChannelsEditAdminRequest{Channel: channel, UserID: user,
-					AdminRights: tg.ChatAdminRights{PostMessages: true}})
+					AdminRights: tg.ChatAdminRights{PostMessages: true}, Rank: "FinanceTracker"})
 			} else {
 				_, err = c.api.ChannelsInviteToChannel(ctx, &tg.ChannelsInviteToChannelRequest{Channel: channel,
 					Users: []tg.InputUserClass{user}})
@@ -170,5 +130,19 @@ func (c *Client) ConnectBot(bot Bot, newChannel bool, title string) (Chat, error
 		}
 		return nil
 	})
-	return ch, err
+	return ch, bot, err
+}
+
+// SendToSaved writes text in the account's own Saved Messages (InputPeerSelf): nobody else can read it.
+func (c *Client) SendToSaved(text string) error {
+	return c.withCtx(func(ctx context.Context) error {
+		if err := c.authorized(ctx); err != nil {
+			return err
+		}
+		var b [8]byte
+		rand.Read(b[:])
+		_, err := c.api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{Peer: &tg.InputPeerSelf{}, Message: text,
+			RandomID: int64(binary.LittleEndian.Uint64(b[:]))})
+		return err
+	})
 }

@@ -383,20 +383,41 @@ export namespace app {
 	    }
 	}
 	
+	export class IPhoneProfile {
+	    code: string;
+	    warnings: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new IPhoneProfile(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.code = source["code"];
+	        this.warnings = source["warnings"];
+	    }
+	}
+
 	export class Shortcut {
 	    configured: boolean;
 	    bot: string;
+	    sent: boolean;
+	    stale: boolean;
 	    guide: string;
-	
+	    download: string;
+
 	    static createFrom(source: any = {}) {
 	        return new Shortcut(source);
 	    }
-	
+
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.configured = source["configured"];
 	        this.bot = source["bot"];
+	        this.sent = source["sent"];
+	        this.stale = source["stale"];
 	        this.guide = source["guide"];
+	        this.download = source["download"];
 	    }
 	}
 	export class TransactionIn {
@@ -465,8 +486,11 @@ export namespace chat {
 	    connected: boolean;
 	    user: string;
 	    chat: string;
+	    chat_type?: string;
 	    error: string;
-	
+	    has_chat: boolean;
+	    channel_pending: boolean;
+
 	    static createFrom(source: any = {}) {
 	        return new Status(source);
 	    }
@@ -477,7 +501,10 @@ export namespace chat {
 	        this.connected = source["connected"];
 	        this.user = source["user"];
 	        this.chat = source["chat"];
+	        this.chat_type = source["chat_type"];
 	        this.error = source["error"];
+	        this.has_chat = source["has_chat"];
+	        this.channel_pending = source["channel_pending"];
 	    }
 	}
 

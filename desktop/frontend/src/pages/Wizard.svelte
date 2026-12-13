@@ -1,16 +1,23 @@
 <script lang="ts">
-  import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plus, Send, Trash2, X } from '@lucide/svelte'
+  import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plus, Trash2, X } from '@lucide/svelte'
   import { EXPENSE, INCOME, type Category, type FixedCost, type TxType } from '../lib/types'
-  import { completeSetup, inApp } from '../lib/api'
+  import { completeSetup, inApp, type TelegramStatus } from '../lib/api'
   import { settingsIn } from '../lib/settings'
   import { app, changeLanguage, notify, reload, ui } from '../lib/state.svelte'
   import { nowISO, euro, parseAmount, decimalSep } from '../lib/format'
   import { i18n, LANGS, t, type Lang } from '../lib/i18n.svelte'
+  import TelegramConnect from '../lib/components/TelegramConnect.svelte'
+  import Shortcut from './settings/Shortcut.svelte'
   import icon from '../assets/icon.png'
 
-  const STEPS = 7 // welcome, account, salary, categories, fixed costs, budget, done
+  // welcome, account, salary, categories, fixed costs, budget (saves), Telegram and iPhone (optional), done
+  const STEPS = 9
+  const SAVE = 5, TELEGRAM = 6, IPHONE = 7
   let step = $state(0)
   let busy = $state(false)
+  let tg = $state<TelegramStatus | null>(null)
+  let iphoneReady = $state(false)
+  const usableChat = $derived(tg?.chat_type === 'group' || tg?.chat_type === 'channel')
 
   const now = nowISO()
   // account
@@ -45,7 +52,7 @@
     expenses.length > 0 && incomes.length > 0,
     fixedValid,
     vBudget >= 0,
-    true,
+    true, true, true,
   ][step])
 
   /** The language changes the texts and the proposed categories (loaded again by the backend). */
@@ -80,19 +87,17 @@
         })
       }
       await reload()
-      step = STEPS - 1
+      step = inApp() ? TELEGRAM : STEPS - 1 // Telegram only in the app
     } catch (e) {
       notify((e as Error).message, 'error')
     }
     busy = false
   }
 
-  function finish(telegram: boolean) {
-    ui.firstRun = false
-    if (telegram) { ui.page = 'settings'; ui.settingsSection = 'telegram' }
-  }
-
-  const next = () => (step === STEPS - 2 ? complete() : step++)
+  const finish = () => { ui.firstRun = false }
+  const next = () => (step === SAVE ? complete() : step++)
+  // optional steps: "Skip" until done; the money setup is already saved, so no way back to it
+  const skipLabel = $derived((step === TELEGRAM && !tg?.has_chat) || (step === IPHONE && !iphoneReady))
   const zero = $derived(`0${decimalSep()}00`)
 </script>
 
@@ -111,8 +116,8 @@
   </div>
 {/snippet}
 
-<div class="flex h-full items-center justify-center overflow-y-auto bg-bg p-8">
-  <div class="w-full max-w-[600px]">
+<div class="flex h-full overflow-y-auto bg-bg p-8">
+  <div class="m-auto w-full max-w-[600px]">
     {#if step > 0 && step < STEPS - 1}
       <div class="mb-5 flex items-center gap-1.5">
         {#each Array.from({ length: STEPS - 2 }, (_, i) => i) as i (i)}
@@ -210,6 +215,20 @@
             {#if fixed.length && fixedValid}
               <p class="hint">{t('wz.fixed_already', euro(fixed.reduce((s, f) => s + parseAmount(f.amount), 0)))}</p>
             {/if}
+          {:else if step === TELEGRAM}
+            <h2 class="text-xl font-semibold tracking-tight">{t('wz.tg_title')}</h2>
+            <p class="mt-1 text-sm text-muted">{t('wz.tg_hint')}</p>
+            <p class="mt-2 text-xs text-muted">{t('wz.resume')}</p>
+            <TelegramConnect bind:status={tg} />
+          {:else if step === IPHONE}
+            <h2 class="text-xl font-semibold tracking-tight">{t('wz.ip_title')}</h2>
+            <p class="mt-1 text-sm text-muted">{t('wz.ip_hint')}</p>
+            <p class="mt-2 text-xs text-muted">{t('wz.resume')}</p>
+            {#if tg?.connected}
+              <Shortcut chat={tg.chat} {usableChat} bind:ready={iphoneReady} />
+            {:else}
+              <p class="mt-5 rounded-xl bg-surface-2 px-3.5 py-2.5 text-[13px] text-fg-2">{t('wz.ip_need_tg')}</p>
+            {/if}
           {:else}
             <div class="flex size-12 items-center justify-center rounded-full bg-pos-soft text-pos"><Check size={26} /></div>
             <h2 class="mt-5 text-xl font-semibold tracking-tight">{t('wz.ready')}</h2>
@@ -220,16 +239,16 @@
 
       <div class="mt-8 flex items-center justify-between">
         {#if step === STEPS - 1}
-          <button class="btn btn-text -ml-2" onclick={() => finish(false)}>{t('wz.later')}</button>
-          <button class="btn btn-primary" onclick={() => finish(true)}><Send size={15} /> {t('wz.connect_telegram')}</button>
+          <span></span>
+          <button class="btn btn-primary" onclick={finish}>{t('wz.open_app')} <ArrowRight size={15} /></button>
         {:else}
-          {#if step > 0}
+          {#if step > 0 && step !== TELEGRAM}
             <button class="btn btn-text -ml-2" onclick={() => step--}><ArrowLeft size={15} /> {t('wz.back')}</button>
           {:else}<span></span>{/if}
-          <button class="btn btn-primary" disabled={!canGoOn || busy} onclick={next}>
+          <button class="btn {skipLabel ? '' : 'btn-primary'}" disabled={!canGoOn || busy} onclick={next}>
             {#if busy}<LoaderCircle size={15} class="spin" />{/if}
-            {step === 0 ? t('wz.start') : step === 4 && !fixed.length ? t('wz.skip') : step === STEPS - 2 ? t('wz.finish') : t('wz.next')}
-            {#if step < STEPS - 2}<ArrowRight size={15} />{/if}
+            {step === 0 ? t('wz.start') : (step === 4 && !fixed.length) || skipLabel ? t('wz.skip') : t('wz.next')}
+            <ArrowRight size={15} />
           </button>
         {/if}
       </div>

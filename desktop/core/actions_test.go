@@ -359,6 +359,31 @@ func TestExport(t *testing.T) {
 	equal(t, "reimport", []int{len(pv3.Valid), len(pv3.ToMap), len(pv3.Invalid), pv3.AlreadyPresent}, []int{0, 0, 0, 4})
 }
 
+// A preview read from one chat must not be saved after switching to another one.
+func TestExportChatChanged(t *testing.T) {
+	s := emptyService(t)
+	chat := &fakeChat{msgs: []RawMessage{{7, dt("2026-11-10T09:00"), "Spesa, 12,50, pane"}}}
+	s.Telegram = chat
+	s.Settings.Channel = 100
+	pv, err := s.PrepareExport(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Settings.Channel = 200
+	s.Store.SaveBookmark(s.Settings, Bookmark{})
+	res, err := s.ConfirmExport(pv, nil)
+	if err != ErrExportChatChanged {
+		t.Fatalf("expected ErrExportChatChanged, got %v", err)
+	}
+	equal(t, "aggiunti", res.Added, 0)
+	equal(t, "movimenti", len(s.MonthTransactions(ymOf(dt("2026-11-10T09:00")))), 0)
+	bm, _ := s.Store.Bookmark(s.Settings)
+	equal(t, "segnalibro", bm.MsgID, int64(0))
+	if chat.marked != nil || len(chat.sent) > 0 {
+		t.Error("Telegram must not be touched")
+	}
+}
+
 func TestRenameCategory(t *testing.T) {
 	s := emptyService(t)
 	s.SaveFixedCosts([]FixedCost{{Description: "Netflix", Category: "Abbonamenti", Amount: 13.99, Day: 5, Active: true}})

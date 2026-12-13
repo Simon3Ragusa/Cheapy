@@ -22,7 +22,7 @@ export function CompareBank(arg1:core.MappingJSON):Promise<app.BankComparisonJSO
 
 export function CompleteSetup(arg1:app.InitialSetup):Promise<void>;
 
-export function ConfigureShortcut(arg1:string,arg2:boolean):Promise<app.Shortcut>;
+export function ConfigureShortcut(arg1:string):Promise<app.Shortcut>;
 
 export function ConfirmExport(arg1:Record<string, string>):Promise<app.ExportResultJSON>;
 
@@ -37,6 +37,8 @@ export function DeleteTransaction(arg1:string,arg2:string):Promise<void>;
 export function DisconnectShortcut():Promise<void>;
 
 export function EditTransaction(arg1:string,arg2:string,arg3:app.TransactionIn):Promise<string>;
+
+export function IPhoneProfile():Promise<app.IPhoneProfile>;
 
 export function Info():Promise<app.Info>;
 
@@ -66,9 +68,9 @@ export function SaveFixedCosts(arg1:Array<core.FixedCostJSON>):Promise<void>;
 
 export function SaveSettings(arg1:app.SettingsIn):Promise<void>;
 
-export function SaveTelegramCredentials(arg1:string,arg2:string):Promise<void>;
-
 export function SendReport(arg1:string):Promise<void>;
+
+export function SendShortcutCode():Promise<app.IPhoneProfile>;
 
 export function SetBetaUpdates(arg1:boolean):Promise<void>;
 
@@ -80,9 +82,15 @@ export function TelegramChats():Promise<Array<chat.Chat>>;
 
 export function TelegramChooseChat(arg1:number):Promise<void>;
 
+export function TelegramCreateChannel():Promise<string>;
+
 export function TelegramLogOut():Promise<void>;
 
 export function TelegramPassword(arg1:string):Promise<void>;
+
+export function TelegramQR():Promise<boolean>;
+
+export function TelegramQRCancel():Promise<void>;
 
 export function TelegramSendCode(arg1:string):Promise<void>;
 

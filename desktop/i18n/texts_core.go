@@ -43,6 +43,8 @@ func init() {
 		"sheet.summary":                {"Riepilogo", "Summary"},
 		"sheet.week":                   {"Sett %d", "Week %d"},
 		"err.no_tx_sheet":              {"manca il foglio Movimenti", "the Transactions sheet is missing"},
+		"err.no_tx_column":             {"nel foglio Movimenti manca la colonna %s: il file non viene riscritto", "the Transactions sheet has no %s column: the file is not rewritten"},
+		"err.bad_tx_row":               {"la riga %d del foglio Movimenti non si legge (data, categoria o importo): correggila, il file non viene riscritto", "row %d of the Transactions sheet cannot be read (date, category or amount): fix it, the file is not rewritten"},
 		"type.Spesa":                   {"Spesa", "Expense"},
 		"type.Guadagno":                {"Guadagno", "Income"},
 		"source.Costo fisso":           {"Costo fisso", "Fixed cost"},

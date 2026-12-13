@@ -61,11 +61,11 @@ export async function loadData(): Promise<Data> {
   return structuredClone(snapshot) as unknown as Data
 }
 
-export interface Info { data_dir: string; statements_dir: string; first_run: boolean; version: string; language: string; reports: boolean; safety: string; beta_updates: boolean }
+export interface Info { data_dir: string; statements_dir: string; first_run: boolean; version: string; language: string; reports: boolean; safety: string; beta_updates: boolean; bank: boolean }
 export const info = (): Promise<Info> => inApp() ? call('Info')
   : Promise.resolve({ data_dir: '(preview)', statements_dir: '(preview)', first_run: new URLSearchParams(location.search).has('wizard'),
     version: 'preview', language: new URLSearchParams(location.search).get('lang') ?? '', reports: true,
-    safety: 'https://github.com/Simon3Ragusa/FinanceTracker/blob/main/docs/sicurezza.md', beta_updates: false })
+    safety: 'https://github.com/Simon3Ragusa/FinanceTracker/blob/main/docs/sicurezza.md', beta_updates: false, bank: false })
 export const setLanguage = (lang: string) => inApp() ? call<void>('SetLanguage', lang) : Promise.resolve()
 
 // ---- transactions
@@ -99,16 +99,20 @@ export const completeSetup = (c: { settings: SettingsIn; categories: Category[];
   call<void>('CompleteSetup', c)
 
 // ---- Telegram
-export interface TelegramStatus { configured: boolean; connected: boolean; user: string; chat: string; error: string }
+export interface TelegramStatus { configured: boolean; connected: boolean; user: string; chat: string; chat_type?: TelegramChat['type']; error: string; has_chat?: boolean; channel_pending?: boolean }
 export interface TelegramChat { id: number; name: string; type: 'user' | 'saved' | 'group' | 'channel' }
 export const telegramStatus = () => inApp() ? call<TelegramStatus>('TelegramStatus')
   : Promise.resolve({ configured: false, connected: false, user: '', chat: '', error: '' })
-export const saveTelegramCredentials = (id: string, hash: string) => call<void>('SaveTelegramCredentials', id, hash)
+/** QR login: the codes arrive with the event 'telegram-qr'; true if the account then needs its password. */
+export const telegramQR = () => call<boolean>('TelegramQR')
+export const telegramQRCancel = () => call<void>('TelegramQRCancel')
 export const telegramSendCode = (phone: string) => call<void>('TelegramSendCode', phone)
 export const telegramSignIn = (code: string) => call<boolean>('TelegramSignIn', code)
 export const telegramPassword = (pw: string) => call<void>('TelegramPassword', pw)
 export const telegramChats = () => call<TelegramChat[]>('TelegramChats')
 export const telegramChooseChat = (id: number) => call<void>('TelegramChooseChat', id)
+/** Creates and chooses the private expenses channel (only with no chat chosen); returns its name. */
+export const telegramCreateChannel = () => call<string>('TelegramCreateChannel')
 export const telegramLogOut = () => call<void>('TelegramLogOut')
 
 // ---- export
@@ -168,10 +172,15 @@ export async function waitForRestart(version: string) {
 }
 
 // ---- iPhone shortcut
-export interface Shortcut { configured: boolean; bot: string; guide: string }
+export interface Shortcut { configured: boolean; bot: string; sent: boolean; stale: boolean; guide: string; download: string }
 export const shortcut = () => call<Shortcut>('Shortcut')
-export const configureShortcut = (token: string, newChannel: boolean) => call<Shortcut>('ConfigureShortcut', token, newChannel)
+/** Adds the bot by its public @username (never its token) to the expenses chat. */
+export const configureShortcut = (username: string) => call<Shortcut>('ConfigureShortcut', username)
+/** Sends the setup code (no secret) to the user's own Saved Messages. */
+export const sendShortcutCode = () => call<IPhoneProfile>('SendShortcutCode')
 export const disconnectShortcut = () => call<void>('DisconnectShortcut')
+export interface IPhoneProfile { code: string; warnings: string[] | null }
+export const iPhoneProfile = () => call<IPhoneProfile>('IPhoneProfile')
 
 // ---- misc
 export interface AutomationsResult { when: string; sent: string[]; error: string }
@@ -187,14 +196,15 @@ export const openExcel = (month: string) => call<void>('OpenExcel', month)
 export const openStatementsDir = () => call<void>('OpenStatementsDir')
 export const openDataDir = () => call<void>('OpenDataDir')
 
-/** Events from the backend (e.g. the result of the chat automations). */
+/** Events from the backend (e.g. the result of the chat automations). Returns the function that stops listening. */
 let source: EventSource | null = null
-export function listen(event: string, f: (data: any) => void) {
+export function listen(event: string, f: (data: any) => void): () => void {
   if (activeMode === 'web') {
     source ??= new EventSource('/api/events')
-    source.addEventListener(event, (e) => f(JSON.parse((e as MessageEvent).data)))
-    return
+    const h = (e: Event) => f(JSON.parse((e as MessageEvent).data))
+    source.addEventListener(event, h)
+    return () => source?.removeEventListener(event, h)
   }
   const rt = (window as any).runtime
-  if (rt?.EventsOn) rt.EventsOn(event, f)
+  return rt?.EventsOn ? rt.EventsOn(event, f) : () => {}
 }

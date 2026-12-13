@@ -2,7 +2,10 @@ package core
 
 import (
 	"archive/zip"
+	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -26,13 +29,19 @@ func (a *Store) DailyBackup(s Settings, today time.Time) (string, error) {
 	}
 	type entry struct{ path, name string }
 	var files []entry
-	js, _ := filepath.Glob(filepath.Join(a.DataDir(), "*.json"))
-	sort.Strings(js)
-	for _, p := range js {
-		files = append(files, entry{p, "data/" + filepath.Base(p)})
+	js, err := listDir(a.DataDir(), ".json")
+	if err != nil {
+		return "", err
 	}
-	xl, _ := filepath.Glob(filepath.Join(a.Resolve(s.OutputDir), "*.xlsx"))
-	sort.Strings(xl)
+	for _, p := range js {
+		if !strings.HasSuffix(p, ".gotd.json") { // Telegram session
+			files = append(files, entry{p, "data/" + filepath.Base(p)})
+		}
+	}
+	xl, err := listDir(a.Resolve(s.OutputDir), ".xlsx")
+	if err != nil {
+		return "", err
+	}
 	for _, p := range xl {
 		n := filepath.Base(p)
 		if !strings.HasPrefix(n, "~$") && !strings.HasSuffix(n, ".tmp.xlsx") {
@@ -50,31 +59,24 @@ func (a *Store) DailyBackup(s Settings, today time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// any unreadable file fails the whole backup (no today's zip published), so the next start retries
 	z := zip.NewWriter(out)
 	for _, v := range files {
-		in, err := os.Open(v.path)
-		if err != nil {
-			continue // e.g. a locked file: better a partial backup than none
-		}
-		w, err := z.Create(v.name)
-		if err == nil {
-			_, err = io.Copy(w, in)
-		}
-		in.Close()
-		if err != nil {
-			z.Close()
-			out.Close()
-			os.Remove(tmp)
-			return "", err
+		if err = addToZip(z, v.path, v.name); err != nil {
+			break
 		}
 	}
-	if err := z.Close(); err != nil {
-		out.Close()
+	if err == nil {
+		err = z.Close()
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, dest)
+	}
+	if err != nil {
 		os.Remove(tmp)
-		return "", err
-	}
-	out.Close()
-	if err := os.Rename(tmp, dest); err != nil {
 		return "", err
 	}
 	old, _ := filepath.Glob(filepath.Join(dir, "backup_*.zip"))
@@ -84,4 +86,61 @@ func (a *Store) DailyBackup(s Settings, today time.Time) (string, error) {
 		old = old[1:]
 	}
 	return dest, nil
+}
+
+// addToZip copies a file into the zip; data/settings.json goes in without the Telegram secrets,
+// every other key (even unknown ones) kept as it is.
+func addToZip(z *zip.Writer, path, name string) error {
+	if name != "data/settings.json" {
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+		w, err := z.Create(name)
+		if err == nil {
+			_, err = io.Copy(w, in) // streamed: statements can be large
+		}
+		return err
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return errors.New("settings.json: invalid JSON") // no detail: the content may hold secrets
+	}
+	delete(m, "bot_token")
+	delete(m, "api_hash")
+	if b, err = json.MarshalIndent(m, "", "  "); err != nil {
+		return err
+	}
+	w, err := z.Create(name)
+	if err == nil {
+		_, err = w.Write(b)
+	}
+	return err
+}
+
+// listDir: the paths in dir ending with ext, sorted by name like filepath.Glob(dir+"/*"+ext) but without
+// treating [ ] in dir as a pattern. A missing dir is empty; any other read error is returned.
+func listDir(dir, ext string) ([]string, error) {
+	es, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		// On Windows ReadDir can report a regular file as missing.
+		if _, statErr := os.Stat(dir); errors.Is(statErr, fs.ErrNotExist) {
+			return nil, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range es { // ReadDir is already sorted by name
+		if strings.HasSuffix(e.Name(), ext) {
+			out = append(out, filepath.Join(dir, e.Name()))
+		}
+	}
+	return out, nil
 }

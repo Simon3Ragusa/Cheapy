@@ -21,6 +21,7 @@
   import UpdateDialog from './dialogs/UpdateDialog.svelte'
 
   let ready = $state(false)
+  let bank = $state(false)
 
   onMount(async () => {
     applyTheme()
@@ -42,6 +43,7 @@
     const p = new URLSearchParams(location.search)   // ?page=..&month=..&theme=dark&lang=en (for the previews)
     await reload(p.get('month') ?? undefined)
     ui.firstRun = inf?.first_run ?? false   // after the data: the first setup starts from the default categories
+    bank = inf?.bank ?? false
     if (p.get('page')) ui.page = p.get('page') as Page
     if (p.get('theme')) { ui.dark = p.get('theme') === 'dark'; applyTheme() }
     ready = true
@@ -63,7 +65,7 @@
   <Wizard />
 {:else}
   <div class="flex h-full">
-    <Sidebar />
+    <Sidebar {bank} />
     <main class="min-w-0 flex-1 overflow-y-auto">
       {#if app.data && ui.month && app.data.months[ui.month]}
         {#if ui.page === 'overview'}<Overview />

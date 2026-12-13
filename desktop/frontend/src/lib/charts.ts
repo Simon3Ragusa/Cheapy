@@ -1,5 +1,6 @@
 // Common style of the ECharts charts (axes, tooltip, pie).
 import type { EChartsOption } from 'echarts'
+import { format } from 'echarts/core'
 import type { Theme } from './theme'
 import { euro, euro0, percent } from './format'
 import { t } from './i18n.svelte'
@@ -14,8 +15,8 @@ export function baseTooltip(th: Theme) {
 
 export const row = (col: string, name: string, v: string) =>
   `<div style="display:flex;gap:16px;align-items:center;justify-content:space-between;min-width:170px">` +
-  `<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col};margin-right:6px"></span>${name}</span>` +
-  `<span style="font-variant-numeric:tabular-nums">${v}</span></div>`
+  `<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col};margin-right:6px"></span>${format.encodeHTML(name)}</span>` +
+  `<span style="font-variant-numeric:tabular-nums">${format.encodeHTML(v)}</span></div>`
 
 export function categoryAxis(th: Theme, data: string[], extra: Record<string, unknown> = {}) {
   return {

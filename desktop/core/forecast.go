@@ -142,11 +142,13 @@ func (p *Forecast) FixedNet() float64 {
 func (p *Forecast) Available() float64 {
 	return Round2(p.BalanceToday - p.FixedNet() - p.Target())
 }
+
+// PerDay, PerDayLimit: amounts that can be spent, so never below 0 (Available keeps its sign).
 func (p *Forecast) PerDay() float64 {
-	return Round2(p.Available() / float64(p.DaysLeft()))
+	return max(Round2(p.Available()/float64(p.DaysLeft())), 0)
 }
 func (p *Forecast) PerDayLimit() float64 {
-	return Round2((p.BalanceToday - p.FixedNet()) / float64(p.DaysLeft()))
+	return max(Round2((p.BalanceToday-p.FixedNet())/float64(p.DaysLeft())), 0)
 }
 func (p *Forecast) DailyAverage() float64 {
 	return Round2(p.VariableExpenses / float64(p.DaysWithData()))

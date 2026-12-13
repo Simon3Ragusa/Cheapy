@@ -16,8 +16,7 @@
 </div>
 
 An app to keep track of expenses and income, also written in a Telegram chat or with an iPhone shortcut.
-It shows how much you can spend every day until the next salary, budgets, balance reviews and the comparison
-with your bank statement. It runs on **Windows** and **Mac**, in **English** or **Italian**, and the data stays
+It shows how much you can spend every day until the next salary, budgets and balance reviews. It runs on **Windows** and **Mac**, in **English** or **Italian**, and the data stays
 only on your computer.
 
 ## Install
@@ -30,19 +29,18 @@ One command, once. After that the app updates itself: when a new version comes o
 curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash
 ```
 
-With `| bash -s browser` you install instead the version that opens in Safari/Chrome, with `| bash -s both` both of them.
-
 **Windows**: open PowerShell (Windows key, "PowerShell") and paste:
 
 ```powershell
 irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex
 ```
 
-To also get the browser version:
-`& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1))) -Browser`
-
 At the first start a guided setup asks for the language, balance, pay day, categories and fixed expenses.
 The same command also reinstalls or repairs the app: the data is not touched.
+
+> **Using the browser version?** It is no longer published. Close it (the black window or the Terminal window),
+> then run the command above for your computer. The app uses the same data folder, so you find everything
+> as you left it: nothing is moved or deleted automatically, and the old browser version stays where it is.
 
 > The app is not signed with an Apple or Microsoft certificate (they cost money). That is why it is installed
 > with a command instead of downloading the file from the browser: this way the system does not block it.
@@ -63,18 +61,18 @@ The same command also reinstalls or repairs the app: the data is not touched.
   alert in the chat when a category reaches a threshold.
 - **Review**: enter the real balance of the account; the app shows the difference with its estimate and can
   record it as an adjustment. Transactions changed after a review are flagged.
-- **Compare with the bank**: open the list of transactions downloaded from your bank (CSV or Excel). The app
+- **Compare with the bank** (*temporarily suspended*: not available in the app for now): open the list of transactions downloaded from your bank (CSV or Excel). The app
   shows what is in the bank but not in the app (and adds it with one click) and the other way round.
 - **Fixed costs**: rent, subscriptions… recorded by themselves every month on the given day.
 
 ## Telegram and iPhone (optional)
 
-1. **Connect Telegram** (Settings → Telegram): you need an `api_id` and `api_hash`, created once on
-   [my.telegram.org](https://my.telegram.org) → *API development tools*. Then sign in with your number and choose
-   the chat where you write your expenses.
-2. **iPhone shortcut**: create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and paste its token in
-   Settings → Telegram → *iPhone shortcut*. The app creates the expenses channel and adds the bot. Then follow
-   the [shortcut guide](docs/iphone-shortcut.md).
+1. **Connect Telegram** (Settings → Telegram): scan the QR code with your phone (Telegram →
+   Settings → Devices → Link Desktop Device), or sign in with your number and code. Then choose the chat where you
+   write your expenses. You can also do it later: the first setup offers it at the end.
+2. **iPhone widget**: create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and write its @username in
+   Settings → Telegram → *iPhone widget*. The app adds the bot to the expenses chat and sends the setup code to your
+   Saved Messages. The token goes only into the shortcut on the iPhone. Follow the [widget guide](docs/iphone-shortcut.md).
 
 ### Message format
 
@@ -84,8 +82,7 @@ Category, amount, note
 
 - The category is recognised by name or alias (case does not matter): `groceries, 12.50, supermarket`.
 - The sign of the amount is ignored: the category decides whether it is an expense or income.
-- Decimals: `12.50` or `12,50`. With `;` as separator there is no ambiguity: `Groceries; 12,50; bread`
-  (the format of the iPhone shortcut).
+- Separate the three fields with commas. Decimals: `12.50` or `12,50`, for example `Groceries, 12.50, bread`.
 - Thousands: in English `1,500` and `1,500.75`; in Italian `1.500` and `1.500,75`.
 - The note is optional.
 
@@ -112,8 +109,8 @@ or reinstalling does not touch it. Only your user can read it.
   in Excel, the app reads the change. Keep the file closed in Excel while the app saves.
 - **Backup**: at every start (at most once a day) the app saves a zip of settings and statements in the
   `backup` subfolder, keeping the last 14. The Telegram session never ends up in the backups.
-- **Credentials**: `api_id`/`api_hash` and the bot token are only in `settings.json`, never in the code.
-  The session file gives access to your Telegram account: do not share it.
+- **Credentials**: the bot token is only in `settings.json`. The session file gives access to your Telegram
+  account: do not share it. The QR login code is drawn by the app, without outside services.
 
 ## Privacy and security
 
@@ -155,7 +152,7 @@ The interface alone, with the fake data, runs with `npm run dev` in `desktop/fro
 **Two ways to open the app**, with the same code (`app/`) and the same data:
 
 - **Window** (Wails, `main.go`): the normal app.
-- **Browser** (`web.go`, build tag `web`): a small server on http://localhost:34560 that answers only the
+- **Browser** (`web.go`, build tag `web`, for development only: no longer published): a small server on http://localhost:34560 that answers only the
   computer itself.
 
 One copy at a time: a lock on the data folder prevents two copies from overwriting each other.

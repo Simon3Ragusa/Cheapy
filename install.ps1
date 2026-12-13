@@ -1,8 +1,7 @@
 # Installs (or updates) FinanceTracker on Windows, downloading the latest version published on GitHub.
 # Paste in PowerShell:
 #   irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex
-# Also the version that opens in the browser:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1))) -Browser
+# The browser version is no longer published: -Browser only explains how to switch, it installs nothing.
 # The data stays where it is (%APPDATA%\FinanceTracker): reinstalling does not touch it.
 # Messages follow the language of the system (Italian or English).
 param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\FinanceTracker'), [switch]$NoShortcuts)
@@ -13,6 +12,15 @@ param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\Fi
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $it = (Get-UICulture).TwoLetterISOLanguageName -eq 'it'
     function Msg([string]$italian, [string]$english) { if ($it) { $italian } else { $english } }
+
+    # before any download: the old browser command must not install anything by surprise
+    if ($Browser) {
+        Write-Host ("`nX " + (Msg 'La versione browser non viene più pubblicata: non ho installato niente.' 'The browser version is no longer published: nothing was installed.')) -ForegroundColor Red
+        Write-Host (Msg "Chiudi la versione browser (la finestra nera), poi installa l'app con:" 'Close the browser version (the black window), then install the app with:')
+        Write-Host '  irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex' -ForegroundColor Cyan
+        Write-Host (Msg "L'app usa la stessa cartella dei dati: niente viene spostato o cancellato." 'The app uses the same data folder: nothing is moved or deleted.')
+        return
+    }
 
     $base = 'https://github.com/Simon3Ragusa/FinanceTracker/releases/latest/download'
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("FinanceTracker-" + [Guid]::NewGuid().ToString('N'))
@@ -67,13 +75,8 @@ param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\Fi
         }
 
         Install-Program 'FinanceTracker-windows.exe' 'FinanceTracker.exe' 'FinanceTracker.lnk' 'FinanceTracker'
-        if ($Browser) {
-            Install-Program 'FinanceTracker-server-windows.exe' 'FinanceTracker-server.exe' 'FinanceTracker (browser).lnk' `
-                (Msg 'FinanceTracker nel browser (lascia aperta la finestra nera)' 'FinanceTracker in the browser (keep the black window open)')
-        }
         Write-Host ("`n" + (Msg 'Fatto: apri FinanceTracker dal collegamento sul Desktop o dal menu Start.' 'Done: open FinanceTracker from the shortcut on the Desktop or from the Start menu.')) -ForegroundColor Green
         Write-Host (Msg "D'ora in poi l'app si aggiorna da sola: quando esce una versione nuova te lo propone." 'From now on the app updates itself: when a new version comes out it offers it to you.')
-        if ($Browser) { Write-Host (Msg 'Le due versioni usano gli stessi dati: aprine una alla volta.' 'The two versions use the same data: open one at a time.') }
     } catch {
         Write-Host "`nX $($_.Exception.Message)" -ForegroundColor Red
     } finally {

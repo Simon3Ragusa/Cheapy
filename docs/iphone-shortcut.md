@@ -1,104 +1,33 @@
-# iPhone shortcut
+# iPhone widget
 
 **English** · [Italiano](comando-rapido.md)
 
-Add an expense in a few taps: choose the category, write amount and note, done. The shortcut sends it to the
-expenses chat through your bot, and FinanceTracker imports it with **Export from Telegram**.
+One tap on a Home Screen widget, then category, amount and note: the expense reaches your expenses chat even with the computer off, and FinanceTracker imports it the next time it opens. A Telegram bot of yours writes the message. The computer never sees the bot's token, and nothing goes through other services.
 
-The shortcut is the same for everyone and contains nothing personal: bot token, chat and categories are in the
-`FinanceTracker.json` file of your iCloud Drive.
+It is optional. You can set it up at the end of the first setup or whenever you like in **Settings → Telegram → iPhone widget**. You need Telegram connected and a group or channel as the expenses chat. FinanceTracker can create a private channel for you.
 
-> **The QR code is disabled.** Scanned with the camera, the iPhone offered to search its text in the browser, bot
-> token included. For now create the `FinanceTracker.json` file by hand (format at the bottom of this page) in
-> *iCloud Drive → Shortcuts*.
+| # | Where | What to do | What you see next |
+|---|---|---|---|
+| 1 | iPhone or computer, Telegram | Open the chat **@BotFather** and send `/newbot`. Choose a name and a username that ends in `bot`. Already have a bot? Send `/mybots`. | BotFather replies with `t.me/<username>` and the token. |
+| 2 | Computer, FinanceTracker | Write the bot's **@username** (never the token) and press **Add**. FinanceTracker adds the bot with your account and the fewest rights: in a channel as an admin that can only post, in a group as a plain member. | "@bot can write in …". |
+| 3 | Computer, FinanceTracker | Press **Send to Saved Messages**. The setup code goes to your own Saved Messages. It holds the chat, bot name, language and categories: no token. If it fails, look in Saved Messages first, then use **Copy code**. | "Code sent to Saved Messages". |
+| 4 | iPhone, Telegram (same account) | **Chats** → search **Saved Messages** (in Italian: *Messaggi salvati*) → press and hold the newest message starting with `{"type":"financetracker.iphone"` → **Copy**. | The code is on the clipboard. |
+| 5 | iPhone, Telegram → Shortcuts | In the same message tap the link ending in `FinanceTracker.shortcut` → **Set Up Shortcut**. First question: paste the code. Second: go back to Telegram → BotFather → press and hold the reply with the token → **Copy**, return to Shortcuts and paste the **whole** message → **Add Shortcut**. | FinanceTracker appears in Shortcuts. |
+| 6 | iPhone, Shortcuts | Run FinanceTracker and choose **🧪 Test send** (the last item). | A 📒 message in the expenses chat. FinanceTracker does not import it. |
+| 7 | iPhone, Home Screen | Press and hold → **Edit** → **Add Widget** → **Shortcuts** → choose a size → tap the widget and pick **FinanceTracker**. | One tap opens the categories. |
 
-## 1. Prepare the bot (once)
+The shortcut takes only the token from the pasted reply. It stops if there is no token, if there are several different ones, or if the token belongs to a bot other than the one added in step 2. Before every send it asks Telegram whether the token still works for that bot.
 
-1. In Telegram open **@BotFather**, write `/newbot` and choose a name and a username (it must end with `bot`).
-2. BotFather answers with the **token** (like `123456789:AAH…`). Copy it.
-3. In FinanceTracker open **Settings → Telegram**. Telegram must already be connected.
-4. At the bottom, in the **iPhone shortcut** section, paste the token and press **Connect the bot**.
-   The app creates the channel "FinanceTracker expenses", adds the bot and chooses it as the expenses chat.
-   The bot writes a test message in the channel.
-5. The **QR code** appears: keep it open for step 2.
+**Keep your copy to yourself.** The downloaded file is generic and holds nothing of yours. Your configured copy holds the token, so never share it (iCloud link, AirDrop).
 
-## 2. Add the shortcut to the iPhone
+## When something goes wrong
 
-**Link:** *to be published.* Whoever maintains this repository builds the shortcut once (see the recipe below),
-shares it with *Share → Copy iCloud Link* and puts the link here.
+- **"Another bot" or "token not accepted"**: delete the shortcut and install it again with the right or newest BotFather reply.
+- **"Telegram refused"**: nothing was recorded. Add the bot again in step 2, for example after removing it from the chat or changing the chat.
+- **"Not sure it arrived"**: look in the chat before you try again, so the expense is not counted twice. The same applies if you tapped twice.
+- **The bot is not found**: check the username in BotFather's message, after `t.me/`.
+- **Categories or chat changed**: the app says so in step 3. Send the code again, then delete the shortcut and install it again.
+- **Token shared by mistake**: in BotFather send `/revoke` and choose the bot. Then install the shortcut again with the new reply. Nothing changes in FinanceTracker.
+- **Logged out of Telegram on the computer**: the widget keeps working because it uses the bot. Sign in again in Settings → Telegram to import.
 
-1. Open the link on the iPhone and tap **Add Shortcut**.
-2. Run it: the first time the camera opens. Scan the QR code shown by FinanceTracker.
-3. From then on: category → amount → note (optional). A notification "Added" appears at the top.
-
-To have it at hand, long-press the shortcut and choose **Add to Home Screen**.
-You can also assign it to the Action button or to *Settings → Accessibility → Touch → Back Tap*.
-
-**If you change the categories** in the app, run the shortcut, choose **↻ Update configuration** at the bottom of the
-list and scan the code again.
-
-**If the token ends up in the wrong hands** (you shared it by mistake): in @BotFather use `/revoke` on your bot.
-Then in FinanceTracker press *Disconnect the bot*, connect it with the new token and use ↻ in the shortcut.
-
-## Recipe of the shortcut (for whoever builds it)
-
-In the **Shortcuts** app create a shortcut called **FinanceTracker** with these actions, in this order.
-"Variable" means tapping the field and choosing the given variable.
-
-**Configuration**
-
-1. **Get File**: service *iCloud Drive*, "Show Document Picker" **off**, path `FinanceTracker.json`,
-   "Error If Not Found" **off**.
-2. **If**: *File* **does not have any value**
-   1. **Scan QR/Barcode**
-   2. **Save File**: input *QR Code*, "Ask Where to Save" **off**, subpath `FinanceTracker.json`,
-      "Overwrite If File Exists" **on**
-3. **End If**
-4. **Get File**: as in step 1, but with "Error If Not Found" **on**.
-5. **Get Dictionary from Input**: input *File*
-6. **Set Variable**: name `Config`, value *Dictionary*
-
-**Choosing the category**
-
-7. **Get Dictionary Value**: *Value* for the key `categorie` in `Config` (the key is the same in every language)
-8. **Add to Variable**: *Dictionary Value* to `Choices`
-9. **Text**: `↻ Update configuration`
-10. **Add to Variable**: *Text* to `Choices`
-11. **Choose from List**: `Choices`, prompt `Category`
-12. **Set Variable**: name `Category`, value *Chosen Item*
-13. **If**: `Category` **is** `↻ Update configuration`
-    1. **Scan QR/Barcode**
-    2. **Save File**: as in step 2 (same path, overwrite on)
-    3. **Show Notification**: `Configuration updated`
-    4. **Stop This Shortcut**
-14. **End If**
-
-**Amount and note**
-
-15. **Ask for Input**: type **Number**, prompt `Amount`, decimals allowed, negatives no
-16. **Set Variable**: name `Amount`, value *Provided Input*
-17. **Ask for Input**: type **Text**, prompt `Note (optional)`
-18. **Set Variable**: name `Note`, value *Provided Input*
-19. **Text**: `Category` `; ` `Amount` `; ` `Note`, that is the three variables separated by semicolon and space
-    (e.g. `Groceries; 12.5; bread`). The semicolon avoids confusion with the decimal comma.
-20. **Set Variable**: name `Message`, value *Text*
-
-**Sending**
-
-21. **Get Dictionary Value**: *Value* for the key `token` in `Config`, then **Set Variable** `Token`
-22. **Get Dictionary Value**: *Value* for the key `chat` in `Config`, then **Set Variable** `Chat`
-23. **Get Contents of URL**:
-    - URL: `https://api.telegram.org/bot` + variable `Token` + `/sendMessage` (joined, no spaces)
-    - Method: **POST**. Request body: **JSON**, with two Text fields: `chat_id` = `Chat`, `text` = `Message`
-24. **Show Notification**: `Added: ` + `Message`
-
-Try the shortcut with your QR code. Then share it (*Share → Copy iCloud Link*) and put the link above.
-The link contains only the actions: token and chat stay in each person's `FinanceTracker.json` file.
-
-### What is in the QR code
-
-A JSON text with the bot token, the chat identifier (Bot API) and the categories, expenses first:
-
-```json
-{"v":1,"token":"123456789:AAH…","chat":"-1001234567890","categorie":["Home","Groceries","…","Salary"]}
-```
+The template and how it is signed: [ios/README.md](../ios/README.md).

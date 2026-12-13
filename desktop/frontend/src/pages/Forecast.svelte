@@ -16,6 +16,7 @@
   const outcomeColor = $derived(theme()[OUTCOME[p.outcome].color])
 
   // path "if you spend as advised": the projection with per_day instead of the current pace
+  // (per_day is never below 0: when nothing is left it simulates no discretionary spending, fixed flows unchanged)
   const ideal = $derived(p.projection.map(([g, v], i) => [g, +(v + (p.daily_average - p.per_day) * i).toFixed(2)]))
 
   const options = $derived.by((): EChartsOption => {
@@ -142,7 +143,7 @@
         </div>
         <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
           <div class="h-full rounded-full {p.daily_average > p.per_day ? 'bg-neg' : 'bg-pos'}"
-            style="width:{Math.min(100, (p.daily_average / Math.max(p.per_day, p.daily_average)) * 100)}%"></div>
+            style="width:{Math.min(100, (p.daily_average / (Math.max(p.per_day, p.daily_average) || 1)) * 100)}%"></div>
         </div>
         <div class="mt-1.5 text-xs text-muted">
           {t('fc.pace_hint', p.days_with_data)} · {p.daily_average <= p.per_day ? t('fc.below_advised') : t('fc.above_advised')}

@@ -7,11 +7,14 @@
 package chat
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"image/png"
 	"net"
 	"os"
 	"path/filepath"
@@ -25,8 +28,11 @@ import (
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/auth"
+	"github.com/gotd/td/telegram/auth/qrlogin"
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 	_ "modernc.org/sqlite"
+	"rsc.io/qr"
 
 	"FinanceTracker/core"
 	"FinanceTracker/i18n"
@@ -48,9 +54,30 @@ type Client struct {
 	phone string
 	hash  string
 	user  string
+
+	loggedIn qrlogin.LoggedIn   // QR accepted on the phone (one per connection)
+	qrStop   context.CancelFunc // stops the QR login waiting, if any
+	qrGen    int                // which QR login owns qrStop
 }
 
+// Credentials of the project's Telegram app, set by the release build (never in the code):
+// -ldflags "-X FinanceTracker/chat.BuildAppID=… -X FinanceTracker/chat.BuildAppHash=…".
+var BuildAppID, BuildAppHash string
+
 func New(home string, s core.Settings) *Client { return &Client{home: home, set: s} }
+
+// creds: the api_id/api_hash of an older installation (settings.json) win, so nothing changes for it;
+// otherwise those of the build (never written to settings.json). 0 if there are none.
+func (c *Client) creds() (int, string) {
+	if c.set.ApiID > 0 && c.set.ApiHash != "" {
+		return int(c.set.ApiID), c.set.ApiHash
+	}
+	id, err := strconv.ParseInt(BuildAppID, 10, 32)
+	if err != nil || id <= 0 || BuildAppHash == "" {
+		return 0, ""
+	}
+	return int(id), BuildAppHash
+}
 
 func (c *Client) path(ext string) string {
 	p := c.set.SessionName
@@ -63,8 +90,8 @@ func (c *Client) path(ext string) string {
 	return p + ext
 }
 
-// Configured: the credentials of the Telegram app are there (api_id/api_hash from my.telegram.org).
-func (c *Client) Configured() bool { return c.set.ApiID != 0 && c.set.ApiHash != "" }
+// Configured: there are credentials of the Telegram app (see creds).
+func (c *Client) Configured() bool { id, _ := c.creds(); return id != 0 }
 
 // Close drops the connection (it reopens by itself at the next request).
 func (c *Client) Close() {
@@ -74,10 +101,19 @@ func (c *Client) Close() {
 }
 
 func (c *Client) close() {
+	c.stopQR()
 	if c.stop != nil {
 		c.stop()
 	}
-	c.api, c.cl, c.stop, c.peer = nil, nil, nil, nil
+	c.api, c.cl, c.stop, c.peer, c.loggedIn = nil, nil, nil, nil, nil
+}
+
+// stopQR ends the QR login waiting, if any; call it with c.mu held.
+func (c *Client) stopQR() {
+	if c.qrStop != nil {
+		c.qrStop()
+		c.qrStop = nil
+	}
 }
 
 // Update applies new settings (e.g. a different chat or credentials).
@@ -104,8 +140,12 @@ func (c *Client) connect() error {
 	if err := c.importTelethon(); err != nil {
 		return i18n.Errorf("tg.session_convert", err)
 	}
-	cl := telegram.NewClient(int(c.set.ApiID), c.set.ApiHash, telegram.Options{
+	id, hash := c.creds()
+	d := tg.NewUpdateDispatcher()
+	loggedIn := qrlogin.OnLoginToken(d)
+	cl := telegram.NewClient(id, hash, telegram.Options{
 		SessionStorage: &session.FileStorage{Path: c.path(".gotd.json")},
+		UpdateHandler:  d,
 		Device: telegram.DeviceConfig{DeviceModel: "FinanceTracker", SystemVersion: "Windows",
 			AppVersion: "2.0", LangCode: i18n.Lang(), SystemLangCode: i18n.Lang()},
 	})
@@ -131,11 +171,12 @@ func (c *Client) connect() error {
 		<-done
 		c.mu.Lock()
 		if c.cl == cl {
-			c.api, c.cl, c.stop, c.peer = nil, nil, nil, nil
+			c.stopQR() // its client is gone: the QR login would wait in vain
+			c.api, c.cl, c.stop, c.peer, c.loggedIn = nil, nil, nil, nil, nil
 		}
 		c.mu.Unlock()
 	}()
-	c.cl, c.api, c.stop = cl, cl.API(), stop
+	c.cl, c.api, c.stop, c.loggedIn = cl, cl.API(), stop, loggedIn
 	return nil
 }
 
@@ -157,8 +198,17 @@ type Status struct {
 	Connected  bool   `json:"connected"`
 	User       string `json:"user"`
 	Chat       string `json:"chat"`
+	ChatType   string `json:"chat_type,omitempty"`
 	Error      string `json:"error"`
+
+	// set by the app: a chat is chosen (even if not found); an earlier creation of the expenses channel had no sure answer
+	HasChat        bool  `json:"has_chat"`
+	ChannelPending bool  `json:"channel_pending"`
+	userID         int64 // signed-in account
 }
+
+// Account: the id of the signed-in account (0 if none).
+func (s Status) Account() int64 { return s.userID }
 
 func userName(u *tg.User) string {
 	n := strings.TrimSpace(u.FirstName + " " + u.LastName)
@@ -171,6 +221,7 @@ func userName(u *tg.User) string {
 func (c *Client) Status() Status {
 	st := Status{Configured: c.Configured()}
 	if !st.Configured {
+		st.Error = i18n.T("tg.no_credentials")
 		return st
 	}
 	err := c.withCtx(func(ctx context.Context) error {
@@ -180,11 +231,11 @@ func (c *Client) Status() Status {
 		}
 		st.Connected = s.Authorized
 		if s.User != nil {
-			st.User = userName(s.User)
+			st.User, st.userID = userName(s.User), s.User.ID
 		}
 		if st.Connected && c.set.Channel != 0 {
 			if ch, err := c.findChat(ctx, c.set.Channel); err == nil {
-				st.Chat = ch.Name
+				st.Chat, st.ChatType = ch.Name, ch.Type
 			}
 		}
 		return nil
@@ -198,6 +249,7 @@ func (c *Client) Status() Status {
 // SendCode asks Telegram to send the login code to the given number.
 func (c *Client) SendCode(phone string) error {
 	return c.withCtx(func(ctx context.Context) error {
+		c.stopQR() // one way of signing in at a time
 		r, err := c.cl.Auth().SendCode(ctx, phone, auth.SendCodeOptions{})
 		if err != nil {
 			return err
@@ -234,15 +286,111 @@ func (c *Client) Password(pw string) error {
 	})
 }
 
-// LogOut closes the session on Telegram and deletes the local file.
-func (c *Client) LogOut() error {
-	err := c.withCtx(func(ctx context.Context) error {
-		_, err := c.api.AuthLogOut(ctx)
+// ErrQRStopped: the QR login was replaced, cancelled or the app is closing (the interface ignores it).
+var ErrQRStopped = i18n.Err("tg.qr_stopped")
+
+// qrWait: how long a QR login waits for the scan before giving up (the codes renew meanwhile).
+const qrWait = 10 * time.Minute
+
+// QRLogin shows QR codes (show gets a PNG data URL, once per code: they expire and renew) until the
+// login is accepted on the phone. needsPassword if the account has two-step verification: then finish
+// with Password. A new QRLogin, SendCode, QRCancel or Close stops the previous one (ErrQRStopped).
+// c.mu is held only to start and to finish, never while waiting, so the rest of the app is not blocked.
+func (c *Client) QRLogin(show func(png string)) (needsPassword bool, err error) {
+	c.mu.Lock()
+	c.stopQR()
+	if err := c.connect(); err != nil {
+		c.mu.Unlock()
+		return false, err
+	}
+	ctx, stop := context.WithTimeout(context.Background(), qrWait)
+	defer stop()
+	c.qrGen++
+	gen, cl, loggedIn := c.qrGen, c.cl, c.loggedIn
+	c.qrStop = stop
+	select { // a signal left by an earlier attempt: an accepted token is seen by Auth anyway
+	case <-loggedIn:
+	default:
+	}
+	c.mu.Unlock()
+
+	_, err = cl.QR().Auth(ctx, loggedIn, func(ctx context.Context, t qrlogin.Token) error {
+		if ctx.Err() != nil { // replaced or cancelled: no late code on screen
+			return ctx.Err()
+		}
+		img, err := qrPNG(t)
+		if err == nil {
+			show(img)
+		}
 		return err
 	})
-	c.Close()
-	os.Remove(c.path(".gotd.json"))
-	return err
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	stopped := ctx.Err() != nil && !errors.Is(ctx.Err(), context.DeadlineExceeded)
+	if c.qrGen == gen {
+		c.qrStop = nil
+	}
+	switch {
+	case stopped:
+		return false, ErrQRStopped
+	case err == nil:
+		return false, nil
+	case tgerr.Is(err, "SESSION_PASSWORD_NEEDED"):
+		return true, nil
+	case errors.Is(err, context.DeadlineExceeded):
+		return false, i18n.Err("tg.qr_expired")
+	}
+	return false, err
+}
+
+// QRCancel stops the QR login waiting, if any.
+func (c *Client) QRCancel() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stopQR()
+}
+
+// qrPNG draws the QR code here (the login token never goes to other services).
+func qrPNG(t qrlogin.Token) (string, error) {
+	img, err := t.Image(qr.M)
+	if err != nil {
+		return "", err
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		return "", err
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(b.Bytes()), nil
+}
+
+// LogOut closes the session on Telegram and deletes the local file. A marker stops the Telethon session
+// from being imported again (that file is left alone: it may belong to another client). The mutex is held
+// for the whole cleanup so no request reconnects halfway.
+func (c *Client) LogOut() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	gotd := c.path(".gotd.json")
+	if err := os.WriteFile(c.path(".loggedout"), nil, 0o600); err != nil {
+		return err
+	}
+	var errs []error
+	if _, err := os.Stat(gotd); err == nil || c.api != nil {
+		err = c.connect()
+		if err == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
+			_, err = c.api.AuthLogOut(ctx)
+			cancel()
+		}
+		errs = append(errs, err)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	c.close()
+	if err := os.Remove(gotd); err != nil && !errors.Is(err, os.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // ------------------------------------------------------------------ chat
@@ -512,11 +660,17 @@ func (c *Client) LastID() (int64, error) {
 
 // ------------------------------------------------------------------ Telethon session
 
-// importTelethon converts the SQLite session of Telethon (Python version) if the new one is not there yet.
+// importTelethon converts the SQLite session of Telethon (Python version) if the new one is not there yet
+// and the user never logged out of this session profile.
 func (c *Client) importTelethon() error {
 	newPath, oldPath := c.path(".gotd.json"), c.path(".session")
 	if _, err := os.Stat(newPath); err == nil {
 		return nil
+	}
+	if _, err := os.Stat(c.path(".loggedout")); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	if _, err := os.Stat(oldPath); err != nil {
 		return nil

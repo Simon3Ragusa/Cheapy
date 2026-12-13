@@ -262,6 +262,12 @@ type ChatState struct {
 	ReportsSent   []string                  `json:"report_inviati"`
 	ReminderSent  string                    `json:"promemoria_inviato"`
 	BudgetAlerts  map[string]map[string]int `json:"avvisi_budget"`
+
+	// expenses channel being created: its marker and account, until a chat is chosen (no blind retry)
+	ChannelMarker  string `json:"canale_marker,omitempty"`
+	ChannelAccount int64  `json:"canale_account,omitempty"`
+
+	ShortcutCode string `json:"comando_codice,omitempty"` // last iPhone setup code given (no secret inside)
 }
 
 // Bookmark: the last Telegram message already exported.

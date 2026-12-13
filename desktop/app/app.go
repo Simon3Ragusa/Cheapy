@@ -2,6 +2,8 @@
 package app
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"math"
 	"os"
@@ -38,6 +40,7 @@ type App struct {
 	lock *os.File
 
 	mu       sync.Mutex
+	channel  sync.Mutex // one creation of the expenses channel at a time
 	svc      *core.Service
 	tg       *chat.Client
 	err      error
@@ -72,7 +75,11 @@ func Start(a *App) {
 		a.svc.Telegram = a.tg
 	}
 	if !a.firstRun {
-		go store.DailyBackup(a.svc.Settings, time.Now())
+		go func() { // local report only (errors carry paths, never file contents); retried at the next start
+			if _, err := store.DailyBackup(a.svc.Settings, time.Now()); err != nil {
+				fmt.Fprintln(os.Stderr, "backup:", err)
+			}
+		}()
 	}
 	go a.automationsLoop()
 }
@@ -112,11 +119,12 @@ type Info struct {
 	Reports       bool   `json:"reports"`  // the problem reports can be sent
 	Safety        string `json:"safety"`   // guide "Safety and good use", in the language of the app
 	BetaUpdates   bool   `json:"beta_updates"`
+	Bank          bool   `json:"bank"` // the bank comparison is available (see bankPaused)
 }
 
 func (a *App) Info() Info {
 	i := Info{DataDir: core.HomeDir(), FirstRun: a.firstRun, Version: Version, Reports: reportsEnabled(),
-		Safety: docURL("doc.safety")}
+		Safety: docURL("doc.safety"), Bank: !bankPaused}
 	if a.svc != nil {
 		i.StatementsDir = a.svc.OutputDir()
 		i.Language = a.svc.Settings.Language
@@ -546,29 +554,86 @@ func (a *App) TelegramStatus() chat.Status {
 	if a.tg == nil {
 		return chat.Status{}
 	}
-	return a.tg.Status()
+	st := a.tg.Status()
+	release, err := a.acquire()
+	if err == nil {
+		cs, _ := a.svc.Store.ChatState()
+		st.HasChat = a.svc.Settings.Channel != 0
+		st.ChannelPending = pendingChannel(cs, a.svc.Settings.Channel, st.Account())
+	}
+	release()
+	return st
 }
 
-// SaveTelegramCredentials: api_id and api_hash of the app created on my.telegram.org.
-func (a *App) SaveTelegramCredentials(apiID string, apiHash string) error {
+// pendingChannel: an earlier creation of the expenses channel by this account had no sure answer.
+func pendingChannel(cs core.ChatState, channel, account int64) bool {
+	return channel == 0 && cs.ChannelMarker != "" && account != 0 && cs.ChannelAccount == account
+}
+
+// TelegramCreateChannel creates the private channel "FinanceTracker expenses" and chooses it, only while
+// no chat is chosen. If an earlier attempt had no sure answer it only looks for that channel (by the marker
+// in its description) and, if it is not found, asks to choose it by hand: never a second blind creation.
+func (a *App) TelegramCreateChannel() (string, error) {
+	if Mode == "browser" || a.tg == nil {
+		return "", ErrNotAvailable
+	}
+	a.channel.Lock() // a second click waits, then finds the chat already chosen
+	defer a.channel.Unlock()
+	st := a.tg.Status()
+	if !st.Connected {
+		return "", chat.ErrNotAuthenticated
+	}
 	release, err := a.acquire()
-	defer release()
 	if err != nil {
-		return err
+		release()
+		return "", err
 	}
-	id, err := strconv.ParseInt(strings.TrimSpace(apiID), 10, 64)
-	apiHash = strings.TrimSpace(apiHash)
-	if err != nil || id <= 0 || len(apiHash) < 16 {
-		return i18n.Err("app.bad_credentials")
+	cs, err := a.svc.Store.ChatState()             // unreadable: stop, do not overwrite it
+	if err == nil && a.svc.Settings.Channel != 0 { // e.g. a second click: never replace the chosen chat
+		err = i18n.Err("tg.channel_has_chat")
 	}
-	s := a.svc.Settings
-	s.ApiID, s.ApiHash = id, apiHash
-	if err := a.svc.SaveSettings(s); err != nil {
-		return err
+	retry := pendingChannel(cs, 0, st.Account())
+	if err == nil && !retry {
+		b := make([]byte, 6)
+		rand.Read(b)
+		cs.ChannelMarker, cs.ChannelAccount = "#ft"+hex.EncodeToString(b), st.Account()
+		err = a.svc.Store.SaveChatState(cs) // saved before asking: a lost answer leaves the marker to look for
 	}
-	a.tg.Update(s)
-	a.svc.Telegram = a.tg
-	return nil
+	release()
+	if err != nil {
+		return "", err
+	}
+	ch, noChannel, err := a.tg.ExpensesChannel(i18n.T("bot.channel_title"), cs.ChannelMarker, retry)
+	if err != nil {
+		if noChannel { // surely not created: the button may try again
+			if release, e := a.acquire(); e == nil {
+				if cs, e := a.svc.Store.ChatState(); e == nil {
+					cs.ChannelMarker, cs.ChannelAccount = "", 0
+					a.svc.Store.SaveChatState(cs)
+				}
+				release()
+			}
+		}
+		return "", err
+	}
+	return ch.Name, a.chooseTelegramChat(ch.ID)
+}
+
+// TelegramQR signs in with a QR code scanned from the phone: each code (PNG data URL, drawn here) reaches
+// the window with the event "telegram-qr". True if the account then needs its password (TelegramPassword).
+// Not in the browser version: the login token must not travel over its local server.
+func (a *App) TelegramQR() (bool, error) {
+	if Mode == "browser" || a.tg == nil {
+		return false, ErrNotAvailable
+	}
+	return a.tg.QRLogin(func(png string) { a.ui.Emit("telegram-qr", png) })
+}
+
+// TelegramQRCancel stops waiting for the QR code (e.g. switching to the phone number).
+func (a *App) TelegramQRCancel() {
+	if a.tg != nil {
+		a.tg.QRCancel()
+	}
 }
 
 func (a *App) TelegramSendCode(phone string) error {
@@ -579,30 +644,52 @@ func (a *App) TelegramPassword(pw string) error         { return a.tg.Password(p
 func (a *App) TelegramChats() ([]chat.Chat, error)      { return a.tg.ListChats() }
 
 func (a *App) TelegramChooseChat(id int64) error {
+	a.channel.Lock()
+	defer a.channel.Unlock()
+	return a.chooseTelegramChat(id)
+}
+
+func (a *App) chooseTelegramChat(id int64) error {
 	release, err := a.acquire()
 	defer release()
 	if err != nil {
 		return err
 	}
 	s := a.svc.Settings
-	if s.Channel != id {
+	changed := s.Channel != id
+	if changed {
 		s.Channel = id
 		// new chat: bookmark and commands start again from zero
 		if err := a.svc.Store.SaveBookmark(s, core.Bookmark{}); err != nil {
 			return err
 		}
-		st, _ := a.svc.Store.ChatState()
-		st.LastCommandID = 0
-		a.svc.Store.SaveChatState(st)
 	}
 	if err := a.svc.SaveSettings(s); err != nil {
 		return err
+	}
+	if changed {
+		if st, err := a.svc.Store.ChatState(); err == nil {
+			st.LastCommandID = 0
+			st.ChannelMarker, st.ChannelAccount = "", 0
+			a.svc.Store.SaveChatState(st)
+		}
+		a.preview = nil
 	}
 	a.tg.Update(s)
 	return nil
 }
 
-func (a *App) TelegramLogOut() error { return a.tg.LogOut() }
+func (a *App) TelegramLogOut() error {
+	a.channel.Lock()
+	defer a.channel.Unlock()
+	release, err := a.acquire()
+	defer release()
+	if err != nil {
+		return err
+	}
+	a.preview = nil
+	return a.tg.LogOut()
+}
 
 // ------------------------------------------------------------------ export
 
@@ -704,6 +791,9 @@ func (a *App) ConfirmExport(mapping map[string]string) (*ExportResultJSON, error
 
 // ------------------------------------------------------------------ bank
 
+// bankPaused suspends the bank comparison (sidebar entry and the three calls below); false brings it back.
+const bankPaused = true
+
 type BankFile struct {
 	Name    string           `json:"name"`
 	Header  []string         `json:"header"`
@@ -715,6 +805,9 @@ type BankFile struct {
 // LoadBankFile reads the bank statement file (content sent by the interface) and proposes how to
 // read its columns.
 func (a *App) LoadBankFile(name string, content []byte) (*BankFile, error) {
+	if bankPaused {
+		return nil, i18n.Err("app.bank_paused")
+	}
 	if len(content) == 0 {
 		return nil, i18n.Err("bank.empty")
 	}
@@ -795,6 +888,9 @@ func (a *App) bankJSON(m core.BankTransaction) BankJSON {
 // CompareBank converts the file with the chosen mapping (and remembers it) and compares it with the
 // recorded transactions.
 func (a *App) CompareBank(in core.MappingJSON) (*BankComparisonJSON, error) {
+	if bankPaused {
+		return nil, i18n.Err("app.bank_paused")
+	}
 	m := core.Mapping(in)
 	release, err := a.acquire()
 	defer release()
@@ -853,6 +949,9 @@ type FromBank struct {
 
 // AddFromBank records the chosen bank transactions (at 12:00 of their day, source "bank").
 func (a *App) AddFromBank(chosen []FromBank) (int, error) {
+	if bankPaused {
+		return 0, i18n.Err("app.bank_paused")
+	}
 	release, err := a.acquire()
 	defer release()
 	if err != nil {

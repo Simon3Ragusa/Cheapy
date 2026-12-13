@@ -16,6 +16,7 @@
   const d = $derived(app.data)
   const toReview = $derived(d?.review.pending.length ?? 0)
   const auto = $derived(app.automations)
+  let { bank }: { bank: boolean } = $props()
 </script>
 
 <aside class="flex w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-4">
@@ -49,10 +50,12 @@
     {/each}
   </nav>
 
-  <button class="mt-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg-2 transition hover:bg-surface-2/60 hover:text-fg"
-    onclick={() => (ui.dialog = { kind: 'bank' })}>
-    <Landmark size={18} strokeWidth={1.8} /> {t('nav.bank')}
-  </button>
+  {#if bank}
+    <button class="mt-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg-2 transition hover:bg-surface-2/60 hover:text-fg"
+      onclick={() => (ui.dialog = { kind: 'bank' })}>
+      <Landmark size={18} strokeWidth={1.8} /> {t('nav.bank')}
+    </button>
+  {/if}
 
   <div class="mt-auto flex flex-col gap-0.5">
     {#if app.update?.available}

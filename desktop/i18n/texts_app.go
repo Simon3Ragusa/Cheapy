@@ -16,16 +16,20 @@ func init() {
 		"app.bad_initial_date":     {"data del saldo iniziale non valida", "invalid date of the initial balance"},
 		"app.bad_pay_day":          {"il giorno dello stipendio va da 1 a 31 (0 = automatico)", "the payday goes from 1 to 31 (0 = automatic)"},
 		"app.statements_dir_title": {"Cartella degli estratti conto", "Folder of the statements"},
-		"app.bad_credentials":      {"api_id deve essere un numero e api_hash una sequenza di 32 caratteri (li trovi su my.telegram.org)", "api_id must be a number and api_hash a sequence of 32 characters (you find them on my.telegram.org)"},
 		"app.no_export":            {"nessun export in corso", "no export in progress"},
 		"app.file_too_big":         {"il file è troppo grande (più di 20 MB): è davvero l'estratto della banca?", "the file is too big (more than 20 MB): is it really the bank statement?"},
 		"app.open_bank_first":      {"apri prima il file della banca", "open the bank file first"},
 		"app.mapping_incomplete":   {"indica almeno la colonna della data e quella dell'importo (o entrate e uscite)", "choose at least the date column and the amount column (or money in and money out)"},
 		"app.no_valid_rows":        {"nessun movimento valido con queste colonne: controlla data e importo", "no valid transaction with these columns: check date and amount"},
 		"app.no_comparison":        {"nessun confronto in corso", "no comparison in progress"},
+		"app.bank_paused":          {"il confronto con la banca è temporaneamente sospeso", "the comparison with the bank is temporarily suspended"},
 		"app.bank_category":        {"scegli una categoria valida per ogni movimento da aggiungere", "choose a valid category for every transaction to add"},
 		"app.no_statement":         {"l'estratto di questo mese non esiste ancora", "the statement of this month does not exist yet"},
 		"app.telegram_first":       {"collega prima Telegram (qui sopra): serve per preparare la chat del bot", "connect Telegram first (above): it is needed to prepare the bot's chat"},
+		"app.iphone_need_channel":  {"scegli prima un gruppo o un canale come chat delle spese", "choose a group or a channel as the expenses chat first"},
+		"app.iphone_no_categories": {"nessuna categoria utilizzabile dal comando iPhone", "no category the iPhone shortcut can use"},
+		"app.iphone_bad_name":      {"«%s» non è nel comando: virgola, punto e virgola o «/» iniziale nel nome romperebbero il messaggio. Rinominala nelle Categorie", "\"%s\" is not in the shortcut: a comma, a semicolon or a leading \"/\" in the name would break the message. Rename it in Categories"},
+		"app.iphone_collision":     {"«%s» non è nel comando: il messaggio finirebbe in «%s» (stesso nome o alias). Correggi gli alias nelle Categorie", "\"%s\" is not in the shortcut: the message would end up in \"%s\" (same name or alias). Fix the aliases in Categories"},
 
 		// problem reports
 		"report.too_short":      {"descrivi il problema in almeno 10 caratteri", "describe the problem in at least 10 characters"},
@@ -56,8 +60,9 @@ func init() {
 		"doc.shortcut":      {"comando-rapido.md", "iphone-shortcut.md"},
 		"doc.safety":        {"sicurezza.md", "safety.md"},
 		"bot.channel_title": {"Spese FinanceTracker", "FinanceTracker expenses"},
-		"bot.connected":     {"Comando rapido collegato: le spese dall'iPhone arriveranno qui.", "Shortcut connected: the expenses from the iPhone will arrive here."},
-		"bot.cannot_write":  {"il bot è nella chat ma non riesce a scriverci (%v): controlla che sia amministratore", "the bot is in the chat but cannot write there (%v): check that it is an admin"},
+		"app.bot_username":  {"scrivi lo username del bot (es. @spese_mario_bot), non il token: il token va solo sull'iPhone", "write the bot's username (e.g. @mario_expenses_bot), not the token: the token goes only on the iPhone"},
+		"app.bot_first":     {"aggiungi prima il bot alla chat delle spese", "add the bot to the expenses chat first"},
+		"app.saved_failed":  {"il codice potrebbe non essere arrivato (%v). Guarda prima nei Messaggi salvati: se c'è, usa il più recente; altrimenti riprova o usa «Copia codice»", "the code may not have arrived (%v). Look in Saved Messages first: if it is there, use the newest; otherwise try again or use “Copy code”"},
 	})
 }
 

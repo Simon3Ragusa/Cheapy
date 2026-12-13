@@ -2,10 +2,8 @@
 # Installs (or updates) FinanceTracker on Mac, downloading the latest version published on GitHub.
 # Paste in the Terminal:
 #   curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash
-#   curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash -s browser
-#   curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash -s both
-# app      = the app with its own window, in Applications (recommended)
-# browser  = the version that opens in Safari/Chrome, with a shortcut on the Desktop
+# It installs the app with its own window, in Applications.
+# The browser version is no longer published: "browser" and "both" only explain how to switch, they install nothing.
 # The data stays where it is (~/Library/Application Support/FinanceTracker): reinstalling does not touch it.
 # Messages follow the language of the system (Italian or English).
 set -euo pipefail
@@ -23,7 +21,19 @@ step() { printf '\n\033[1m▸ %s\033[0m\n' "$1"; }
 fail() { printf '\n\033[31m✗ %s\033[0m\n' "$1" >&2; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || fail "$(msg "Questo comando è per Mac. Su Windows usa install.ps1 (vedi il README)." "This command is for Mac. On Windows use install.ps1 (see the README).")"
-case "$choice" in app|browser|both) ;; *) fail "$(msg "Scelta sconosciuta «$choice»: usa app, browser oppure both." "Unknown choice \"$choice\": use app, browser or both.")" ;; esac
+# before any download: the old browser commands must not install anything by surprise
+case "$choice" in
+  app) ;;
+  browser|both)
+    fail "$(msg "La versione browser non viene più pubblicata: non ho installato niente.
+Chiudi la versione browser (la finestra del Terminale), poi installa l'app con:
+  curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | bash
+L'app usa la stessa cartella dei dati: niente viene spostato o cancellato." "The browser version is no longer published: nothing was installed.
+Close the browser version (its Terminal window), then install the app with:
+  curl -fsSL https://raw.githubusercontent.com/$repo/main/install.sh | bash
+The app uses the same data folder: nothing is moved or deleted.")" ;;
+  *) fail "$(msg "Scelta sconosciuta «$choice»: il comando non vuole opzioni." "Unknown choice \"$choice\": the command takes no options.")" ;;
+esac
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -57,44 +67,9 @@ install_app() {
   printf '\033[32m✓ %s: %s\033[0m %s\n' "$(msg "App installata" "App installed")" "$dest_app" "$(msg "(Launchpad o Spotlight: «FinanceTracker»)" "(Launchpad or Spotlight: \"FinanceTracker\")")"
 }
 
-install_browser() {
-  local file=FinanceTracker-server-mac-intel
-  [ "$(uname -m)" = "arm64" ] && file=FinanceTracker-server-mac-arm64   # Apple chip (M1, M2…)
-  step "$(msg "Scarico la versione browser" "Downloading the browser version")"
-  fetch "$file"
-  local dest="$HOME/Applications/FinanceTracker-browser"
-  local shortcut="$HOME/Desktop/FinanceTracker (browser).command"
-  pkill -f "$dest/FinanceTracker-server" 2>/dev/null || true
-  mkdir -p "$dest"
-  mv -f "$tmp/$file" "$dest/FinanceTracker-server"
-  chmod +x "$dest/FinanceTracker-server"
-  xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
-  curl -fsSL -o "$dest/icon.png" "https://raw.githubusercontent.com/$repo/main/desktop/build/appicon.png" 2>/dev/null || true
-  rm -f "$dest/icona.png"   # name used by the first versions
-
-  # shortcut on the Desktop: double click = starts the server and opens the browser
-  cat > "$shortcut" <<END
-#!/bin/bash
-# FinanceTracker (browser): keep this window open while you use the app, close it to turn it off.
-clear
-exec "$dest/FinanceTracker-server"
-END
-  chmod +x "$shortcut"
-  xattr -d com.apple.quarantine "$shortcut" 2>/dev/null || true
-  [ -f "$dest/icon.png" ] && osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.setIconForFileOptions(\$.NSImage.alloc.initWithContentsOfFile('$dest/icon.png'), '$shortcut', 0)" >/dev/null 2>&1 || true
-  # shortcuts of the first versions (zip), if any
-  rm -f "$HOME/Desktop/FinanceTracker.command"
-  [ -f "$HOME/Applications/FinanceTracker/FinanceTracker-server" ] && rm -rf "$HOME/Applications/FinanceTracker"
-  printf '\033[32m✓ %s\033[0m\n' "$(msg "Versione browser installata: sul Desktop c'è «FinanceTracker (browser)»" "Browser version installed: on the Desktop there is \"FinanceTracker (browser)\"")"
-}
-
-case "$choice" in
-  app)     install_app;     open "$dest_app" ;;
-  browser) install_browser; open "$HOME/Desktop/FinanceTracker (browser).command" ;;
-  both)    install_browser; install_app; open "$dest_app" ;;
-esac
+install_app
+open "$dest_app"
 echo
 msg "Fatto. D'ora in poi l'app si aggiorna da sola: quando esce una versione nuova te lo propone." "Done. From now on the app updates itself: when a new version comes out it offers it to you."
 echo
-[ "$choice" = both ] && msg "Le due versioni usano gli stessi dati: aprine una alla volta." "The two versions use the same data: open one at a time." && echo
 exit 0
