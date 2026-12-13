@@ -15,5 +15,28 @@
   "giorno_stipendio": 0,
   "categoria_stipendio": "Stipendio",
   "obiettivo_risparmio": 100.0,
-  "soglia_straordinaria": 100.0
+  "soglia_straordinaria": 100.0,
+  "conti": [
+    {
+      "id": "a0000001",
+      "name": "Conto corrente",
+      "kind": "bank"
+    },
+    {
+      "id": "a0000002",
+      "name": "Contanti",
+      "kind": "cash"
+    },
+    {
+      "id": "a0000003",
+      "name": "Buono spesa",
+      "kind": "restricted"
+    },
+    {
+      "id": "a0000004",
+      "name": "Prestito a un amico",
+      "kind": "receivable"
+    }
+  ],
+  "saldo_iniziale_conti": null
 }

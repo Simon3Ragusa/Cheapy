@@ -14,6 +14,7 @@
   import CategoryIcon from '../lib/components/CategoryIcon.svelte'
   import TransactionList from '../lib/components/TransactionList.svelte'
   import MonthPicker from '../lib/components/MonthPicker.svelte'
+  import { accountIcon, history } from '../lib/accounts'
 
   const d = $derived(app.data!)
   const m = $derived(d.months[ui.month])
@@ -23,6 +24,8 @@
   const current = $derived(ui.month === d.today.slice(0, 7))
 
   const savings = $derived(m.income - m.expenses)
+  const savingsCents = $derived(Math.round(savings * 100)) // no colour for a float rest of a zero
+  const accounts = $derived(d.settings.accounts ?? [])
   const delta = $derived(m.comparison && m.comparison.expenses ? (m.expenses - m.comparison.expenses) / m.comparison.expenses : null)
 
   // ---- cross filters: click on a bar (day/week) or on a category
@@ -202,7 +205,7 @@
     <div class="col-span-7 grid grid-cols-2 gap-4">
       <div class="rounded-2xl border border-line bg-surface p-5 shadow-card">
         <div class="text-sm text-fg-2">{t('ov.expenses')}</div>
-        <div class="num mt-1 text-[28px] font-semibold tracking-tight">{euro(m.expenses)}</div>
+        <div class="num mt-1 text-[28px] font-semibold tracking-tight text-neg">{euro(m.expenses)}</div>
         {#if m.comparison && delta !== null}
           <div class="mt-2 flex items-center gap-1 text-xs">
             <span class="flex items-center font-medium {delta > 0 ? 'text-neg' : 'text-pos'}">
@@ -214,20 +217,36 @@
       </div>
       <div class="rounded-2xl border border-line bg-surface p-5 shadow-card">
         <div class="text-sm text-fg-2">{t('ov.income')}</div>
-        <div class="num mt-1 text-[28px] font-semibold tracking-tight">{euro(m.income)}</div>
+        <div class="num mt-1 text-[28px] font-semibold tracking-tight text-pos">{euro(m.income)}</div>
         {#if m.comparison}
           <div class="mt-2 text-xs text-muted">{t('ov.income_in', euro(m.comparison.income), m.comparison.label)}</div>
         {/if}
       </div>
       <div class="rounded-2xl border border-line bg-surface p-5 shadow-card">
         <div class="text-sm text-fg-2">{current ? t('ov.savings_so_far') : t('ov.savings_month')}</div>
-        <div class="num mt-1 text-[28px] font-semibold tracking-tight {savings < 0 ? 'text-neg' : ''}">{euro(savings, true)}</div>
+        <div class="num mt-1 text-[28px] font-semibold tracking-tight {savingsCents < 0 ? 'text-neg' : savingsCents > 0 ? 'text-pos' : ''}">{euro(savings, true)}</div>
         <div class="mt-2 text-xs text-muted">{t('ov.savings_hint')}</div>
       </div>
       <div class="rounded-2xl border border-line bg-surface p-5 shadow-card">
         <div class="text-sm text-fg-2">{t('ov.balance')}</div>
         <div class="num mt-1 text-[28px] font-semibold tracking-tight">{euro(d.estimated_balance_today)}</div>
         <div class="mt-2 text-xs text-muted">{t('ov.balance_hint')}</div>
+        {#if accounts.length}
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            {#each accounts as a (a.id)}
+              {@const Icon = accountIcon(a.kind)}
+              {@const last = history(d, a.id)[0]}
+              <button class="flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-line px-2 py-1 text-left transition hover:border-line-strong hover:bg-surface-2"
+                onclick={() => (ui.dialog = { kind: 'account', id: a.id })} title={t('ac.open', a.name)}>
+                <Icon size={14} class="shrink-0 text-muted" />
+                <span class="min-w-0">
+                  <span class="block truncate text-xs font-medium">{a.name}</span>
+                  <span class="num block truncate text-[11px] text-muted">{last ? `${euro(last.amount)} · ${dayMonthShort(last.date)}` : '—'}</span>
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
     </div>
   </section>

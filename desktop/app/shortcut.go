@@ -37,22 +37,33 @@ func shortcutDownload() string {
 type Shortcut struct {
 	Configured bool   `json:"configured"` // a bot is added to the expenses chat
 	Bot        string `json:"bot"`
-	Sent       bool   `json:"sent"`  // a setup code was prepared
-	Stale      bool   `json:"stale"` // chat, bot, language or categories changed since that code
+	Sent       bool   `json:"sent"`     // a setup code was prepared
+	Stale      bool   `json:"stale"`    // chat, bot, language or categories changed since that code
+	Outdated   bool   `json:"outdated"` // that code is of an older profile version: the new copy refuses it
+	Legacy     bool   `json:"legacy"`   // an older version kept a token here, not the bot's username (never shown)
 	Guide      string `json:"guide"`
 	Download   string `json:"download"`
 }
 
-// shortcutStatus: call it with the data lock held.
+// shortcutStatus: call it with the data lock held. It tells only what this computer saved: what is
+// installed on the iPhone it cannot know.
 func (a *App) shortcutStatus() (*Shortcut, error) {
 	s := a.svc.Settings
 	cr := &Shortcut{Guide: docURL("doc.shortcut"), Download: shortcutDownload(), Bot: s.BotUsername,
-		Configured: s.BotUsername != "" && s.Channel != 0}
+		Configured: s.BotUsername != "" && s.Channel != 0, Legacy: s.BotUsername == "" && s.BotToken != ""}
 	if cs, err := a.svc.Store.ChatState(); err == nil && cs.ShortcutCode != "" {
 		cr.Sent = true
 		cr.Stale = staleCode(cs.ShortcutCode, s, a.svc.Categories)
+		cr.Outdated = codeVersion(cs.ShortcutCode) != ProfileVersion
 	}
 	return cr, nil
+}
+
+// codeVersion: the profile version of a saved code (0 if unreadable).
+func codeVersion(code string) int {
+	var p profile
+	json.Unmarshal([]byte(code), &p)
+	return p.V
 }
 
 // staleCode: the code given to the iPhone no longer matches what the app would give now.
@@ -113,6 +124,9 @@ func (a *App) ConfigureShortcut(username string) (*Shortcut, error) {
 // and id: the shortcut checks the pasted token belongs to it), language and categories. Never the token.
 const ProfileType = "financetracker.iphone"
 
+// ProfileVersion: the one the signed template accepts (checked by TestShortcutTemplate).
+const ProfileVersion = 2
+
 type profile struct {
 	Type       string   `json:"type"`
 	V          int      `json:"v"`
@@ -136,7 +150,7 @@ func iphoneProfile(channel int64, cats []core.Category) (profile, []string, erro
 	if channel >= 0 { // 0: no chat; > 0: a person or Saved Messages, where a bot cannot write
 		return profile{}, nil, i18n.Err("app.iphone_need_channel")
 	}
-	p := profile{Type: ProfileType, V: 2, Locale: i18n.Lang(), Chat: strconv.FormatInt(channel, 10), Shortcut: shortcutDownload()}
+	p := profile{Type: ProfileType, V: ProfileVersion, Locale: i18n.Lang(), Chat: strconv.FormatInt(channel, 10), Shortcut: shortcutDownload()}
 	var income, warnings []string
 	for i := range cats {
 		c := &cats[i]

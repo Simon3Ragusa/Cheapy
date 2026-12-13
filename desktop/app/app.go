@@ -359,7 +359,8 @@ func (a *App) ApplyFixedCosts(month string) (int, error) {
 
 // ------------------------------------------------------------------ review
 
-func (a *App) CreateCheckpoint(when string, actual float64, book bool, note string) error {
+// CreateCheckpoint: `accounts` empty = the single balance `actual`, as always.
+func (a *App) CreateCheckpoint(when string, actual float64, book bool, note string, accounts []core.AccountValue) error {
 	release, err := a.acquire()
 	defer release()
 	if err != nil {
@@ -372,7 +373,7 @@ func (a *App) CreateCheckpoint(when string, actual float64, book bool, note stri
 	if t.After(time.Now()) {
 		return i18n.Err("app.review_future")
 	}
-	if _, err := a.svc.CreateCheckpoint(t, actual, book, note); err != nil {
+	if _, err := a.svc.CreateCheckpoint(t, actual, book, note, accounts); err != nil {
 		return err
 	}
 	a.afterChange()
@@ -469,6 +470,11 @@ type SettingsIn struct {
 	SalaryCategory         string  `json:"salary_category"`
 	SavingsGoal            float64 `json:"savings_goal"`
 	ExtraordinaryThreshold float64 `json:"extraordinary_threshold"`
+
+	// the accounts (also those removed: missing here) and their values at the initial balance; with values,
+	// the initial balance is their sum
+	Accounts        []core.Account      `json:"accounts"`
+	InitialAccounts []core.AccountValue `json:"initial_accounts"`
 }
 
 func (a *App) apply(in SettingsIn) error {
@@ -479,6 +485,19 @@ func (a *App) apply(in SettingsIn) error {
 	if in.PayDay < 0 || in.PayDay > 31 {
 		return i18n.Err("app.bad_pay_day")
 	}
+	reg, vals, sum, err := core.MergeAccounts(in.Accounts, in.InitialAccounts)
+	if err != nil {
+		return err
+	}
+	if len(vals) > 0 {
+		in.InitialBalance = sum
+	} else {
+		vals = nil
+	}
+	if len(reg) == 0 {
+		reg = nil
+	}
+	s.Accounts, s.InitialAccounts = reg, vals
 	s.InitialBalance, s.InitialBalanceDate = core.Round2(in.InitialBalance), in.InitialBalanceDate
 	if strings.TrimSpace(in.OutputDir) != "" {
 		s.OutputDir = strings.TrimSpace(in.OutputDir)
@@ -658,11 +677,11 @@ func (a *App) chooseTelegramChat(id int64) error {
 	s := a.svc.Settings
 	changed := s.Channel != id
 	if changed {
-		s.Channel = id
-		// new chat: bookmark and commands start again from zero
-		if err := a.svc.Store.SaveBookmark(s, core.Bookmark{}); err != nil {
+		// new chat: its own bookmark (zero the first time), the old one's is kept; commands start from zero
+		if err := a.svc.SwitchTelegramChat(s.Channel, id); err != nil {
 			return err
 		}
+		s.Channel = id
 	}
 	if err := a.svc.SaveSettings(s); err != nil {
 		return err
@@ -704,6 +723,10 @@ type MessageJSON struct {
 	Error           string  `json:"error"`
 	Suggestion      string  `json:"suggestion"`
 	Warning         string  `json:"warning"`
+
+	Deferred bool                   `json:"deferred"`
+	Linked   bool                   `json:"linked"`
+	Matches  []core.TransactionJSON `json:"matches"`
 }
 
 type PreviewJSON struct {
@@ -711,6 +734,8 @@ type PreviewJSON struct {
 	Valid          []MessageJSON          `json:"valid"`
 	ToMap          []MessageJSON          `json:"to_map"`
 	Invalid        []MessageJSON          `json:"invalid"`
+	Ambiguous      []MessageJSON          `json:"ambiguous"`
+	Present        []MessageJSON          `json:"present"`
 	AlreadyPresent int                    `json:"already_present"`
 	FixedCosts     []core.TransactionJSON `json:"fixed_costs"`
 	Anomalies      int                    `json:"anomalies"`
@@ -720,9 +745,12 @@ func messagesJSON(ps []core.ParsedMessage) []MessageJSON {
 	out := []MessageJSON{}
 	for _, p := range ps {
 		m := MessageJSON{p.MsgID, core.ISOMinutes(p.Date), p.Text, p.WrittenCategory, p.Amount, p.Note, "", p.Error,
-			p.Suggestion, p.Warning}
+			p.Suggestion, p.Warning, p.Deferred, p.Linked, []core.TransactionJSON{}}
 		if p.Category != nil {
 			m.Category = p.Category.Name
+		}
+		for _, r := range p.Matches {
+			m.Matches = append(m.Matches, txJSON(r))
 		}
 		out = append(out, m)
 	}
@@ -751,7 +779,7 @@ func (a *App) PrepareExport(fromStart bool) (*PreviewJSON, error) {
 		fixed = append(fixed, txJSON(m))
 	}
 	return &PreviewJSON{pv.FromStart, messagesJSON(pv.Valid), messagesJSON(pv.ToMap), messagesJSON(pv.Invalid),
-		pv.AlreadyPresent, fixed, pv.Anomalies()}, nil
+		messagesJSON(pv.Ambiguous), messagesJSON(pv.Present), pv.AlreadyPresent, fixed, pv.Anomalies()}, nil
 }
 
 type ExportResultJSON struct {
@@ -761,8 +789,14 @@ type ExportResultJSON struct {
 	Warning string   `json:"warning"`
 }
 
-// ConfirmExport saves the preview; `mapping`: message id (as text) -> category.
-func (a *App) ConfirmExport(mapping map[string]string) (*ExportResultJSON, error) {
+type ExportChoiceJSON struct {
+	Action string `json:"action"` // import | link | later | discard ("" = the usual one)
+	Ref    string `json:"ref"`    // link: the row
+}
+
+// ConfirmExport saves the preview; `mapping`: message id (as text) -> category; `choices`: message id -> what
+// to do, only where the person changed it.
+func (a *App) ConfirmExport(mapping map[string]string, choices map[string]ExportChoiceJSON) (*ExportResultJSON, error) {
 	release, err := a.acquire()
 	defer release()
 	if err != nil {
@@ -777,7 +811,13 @@ func (a *App) ConfirmExport(mapping map[string]string) (*ExportResultJSON, error
 			m[id] = v
 		}
 	}
-	res, err := a.svc.ConfirmExport(a.preview, m)
+	c := map[int64]core.ExportChoice{}
+	for k, v := range choices {
+		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
+			c[id] = core.ExportChoice{Action: v.Action, Ref: v.Ref}
+		}
+	}
+	res, err := a.svc.ConfirmExport(a.preview, m, c)
 	a.preview = nil
 	out := &ExportResultJSON{Added: res.Added, Marked: res.Marked, Warning: res.Warning, Months: []string{}}
 	for _, ym := range res.Months {

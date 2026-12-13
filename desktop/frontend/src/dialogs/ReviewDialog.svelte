@@ -6,9 +6,15 @@
   import { t } from '../lib/i18n.svelte'
   import Modal from '../lib/components/Modal.svelte'
   import Toggle from '../lib/components/Toggle.svelte'
+  import AccountsEditor from '../lib/components/AccountsEditor.svelte'
+  import { history, rowOf, summarize } from '../lib/accounts'
 
   const close = () => (ui.dialog = null)
   const d = app.data!
+  // every account starts blank: a value written now, or excluded by hand (never an older one added)
+  let rows = $state((d.settings.accounts ?? []).map((a) => rowOf(a)))
+  const sum = $derived(summarize(rows))
+  const split = $derived(rows.some((r) => !r.excluded))
   const now = nowISO()
   const start = d.review.start
 
@@ -33,21 +39,21 @@
     return () => clearTimeout(timer)
   })
 
-  const value = $derived(parseAmount(actual))
+  const value = $derived(split ? (sum.valid ? sum.total : NaN) : parseAmount(actual))
   const diff = $derived(Number.isFinite(value) && estimated !== null ? Math.round((value - estimated) * 100) / 100 : null)
-  const valid = $derived(Number.isFinite(value) && !inFuture && !tooEarly && /^\d{4}-\d{2}-\d{2}$/.test(day))
+  const valid = $derived(Number.isFinite(value) && !inFuture && !tooEarly && /^\d{4}-\d{2}-\d{2}$/.test(day) && (!rows.length || sum.valid))
 
   async function save() {
     if (!valid || busy) return
     busy = true
-    const r = await run(() => createCheckpoint(when, value, book && !!diff, note),
+    const r = await run(() => createCheckpoint(when, value, book && !!diff, note, split ? sum.values : []),
       () => diff ? (book ? t('rd.saved_adjusted', euro(diff, true)) : t('rd.saved')) : t('rd.saved_ok'))
     busy = false
     if (r.ok) close()
   }
 </script>
 
-<Modal title={t('rv.new')} subtitle={t('rd.subtitle')} onclose={close}>
+<Modal title={t('rv.new')} subtitle={t('rd.subtitle')} width={rows.length ? 620 : 520} onclose={close}>
   <form class="flex flex-col gap-4" onsubmit={(e) => { e.preventDefault(); save() }}>
     <div class="grid grid-cols-2 gap-3">
       <label>
@@ -62,14 +68,17 @@
     {#if inFuture}<p class="hint -mt-2 text-neg!">{t('rd.future')}</p>
     {:else if tooEarly}<p class="hint -mt-2 text-neg!">{t('rd.too_early', shortDate(start))}</p>{/if}
 
-    <label>
-      <span class="label">{t('rd.actual')}</span>
-      <div class="relative">
-        <!-- svelte-ignore a11y_autofocus -->
-        <input class="field num pr-8 text-lg font-semibold" bind:value={actual} placeholder={t('rd.actual_hint')} inputmode="decimal" autofocus />
-        <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span>
-      </div>
-    </label>
+    {#if !split}
+      <label>
+        <span class="label">{t('rd.actual')}</span>
+        <div class="relative">
+          <!-- svelte-ignore a11y_autofocus -->
+          <input class="field num pr-8 text-lg font-semibold" bind:value={actual} placeholder={t('rd.actual_hint')} inputmode="decimal" autofocus />
+          <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span>
+        </div>
+      </label>
+    {/if}
+    <AccountsEditor bind:rows {sum} last={(id) => history(d, id)[0]} />
 
     <div class="grid grid-cols-2 gap-3 rounded-xl bg-surface-2 p-4">
       <div>

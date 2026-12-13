@@ -2,7 +2,7 @@
 // - "window": Wails app, calls the Go backend with window.go.main.App.*
 // - "web": server version (web.go), opened in the browser; same functions via POST /api/<Method>
 // - "preview": `npm run dev`, only for the design, with the snapshot of the FAKE data; no actions.
-import type { Budget, Category, Data, FixedCost, Transaction } from './types'
+import type { Account, AccountValue, Budget, Category, Data, FixedCost, Transaction } from './types'
 import { t } from './i18n.svelte'
 
 type Backend = Record<string, (...a: unknown[]) => Promise<any>>
@@ -77,8 +77,8 @@ export const applyFixedCosts = (month: string) => call<number>('ApplyFixedCosts'
 
 // ---- review
 export const balanceAt = (when: string) => inApp() ? call<number | null>('BalanceAt', when) : Promise.resolve(null)
-export const createCheckpoint = (when: string, balance: number, book: boolean, note: string) =>
-  call<void>('CreateCheckpoint', when, balance, book, note)
+export const createCheckpoint = (when: string, balance: number, book: boolean, note: string, accounts: AccountValue[]) =>
+  call<void>('CreateCheckpoint', when, balance, book, note, accounts)
 export const deleteCheckpoint = (id: string, deleteAdjustment: boolean) => call<void>('DeleteCheckpoint', id, deleteAdjustment)
 
 // ---- configuration
@@ -92,6 +92,7 @@ export interface SettingsIn {
   mark_exported: boolean; log_in_chat: boolean; chat_commands: boolean; monthly_report: boolean
   review_reminder_days: number; pay_day: number; salary_category: string
   savings_goal: number; extraordinary_threshold: number
+  accounts: Account[]; initial_accounts: AccountValue[]
 }
 export const saveSettings = (s: SettingsIn) => call<void>('SaveSettings', s)
 export const chooseStatementsDir = () => call<string>('ChooseStatementsDir')
@@ -119,14 +120,19 @@ export const telegramLogOut = () => call<void>('TelegramLogOut')
 export interface TelegramMessage {
   id: number; date: string; text: string; written_category: string; amount: number; note: string; category: string; error: string
   suggestion: string; warning: string
+  deferred: boolean; linked: boolean; matches: Transaction[]
 }
 export interface ExportPreview {
   from_start: boolean; valid: TelegramMessage[]; to_map: TelegramMessage[]; invalid: TelegramMessage[]
+  ambiguous: TelegramMessage[]; present: TelegramMessage[]
   already_present: number; fixed_costs: Transaction[]; anomalies: number
 }
+export type ExportAction = 'import' | 'link' | 'later' | 'discard'
+export interface ExportChoice { action: ExportAction; ref: string }
 export interface ExportResult { months: string[]; added: number; marked: number; warning: string }
 export const prepareExport = (fromStart: boolean) => call<ExportPreview>('PrepareExport', fromStart)
-export const confirmExport = (mapping: Record<string, string>) => call<ExportResult>('ConfirmExport', mapping)
+export const confirmExport = (mapping: Record<string, string>, choices: Record<string, ExportChoice>) =>
+  call<ExportResult>('ConfirmExport', mapping, choices)
 
 // ---- bank
 export interface Mapping { date: number | null; amount: number | null; credits: number | null; debits: number | null; description: number[] }
@@ -172,7 +178,7 @@ export async function waitForRestart(version: string) {
 }
 
 // ---- iPhone shortcut
-export interface Shortcut { configured: boolean; bot: string; sent: boolean; stale: boolean; guide: string; download: string }
+export interface Shortcut { configured: boolean; bot: string; sent: boolean; stale: boolean; outdated: boolean; legacy: boolean; guide: string; download: string }
 export const shortcut = () => call<Shortcut>('Shortcut')
 /** Adds the bot by its public @username (never its token) to the expenses chat. */
 export const configureShortcut = (username: string) => call<Shortcut>('ConfigureShortcut', username)

@@ -19,6 +19,18 @@
   let error = $state('')
   let warnings = $state<string[]>([])
 
+  // update of an existing shortcut: the step reached, kept so "Later" resumes there (null = not updating)
+  const UPDATE_KEY = 'comando_aggiornamento'
+  const saved = localStorage.getItem(UPDATE_KEY)
+  let update = $state<number | null>(saved === null ? null : Math.min(Math.max(+saved || 0, 0), 4))
+  let updateOpen = $state(false)
+  const goUpdate = (n: number) => { update = n; updateOpen = true; localStorage.setItem(UPDATE_KEY, String(n)) }
+  const endUpdate = () => { update = null; updateOpen = false; localStorage.removeItem(UPDATE_KEY) }
+  const updateSteps: [boolean, Key, Key][] = [ // on the iPhone?, title, how
+    [false, 'sc.up1_title', 'sc.up1_how'], [true, 'sc.up2_title', 'sc.up2_how'], [true, 'sc.up3_title', 'sc.up3_how'],
+    [true, 'sc.up4_title', 'sc.up4_how'], [true, 'sc.up5_title', 'sc.up5_how'],
+  ]
+
   onMount(async () => { try { sc = await shortcut() } catch (e) { error = (e as Error).message } })
 
   async function action(f: () => Promise<void>) {
@@ -74,11 +86,66 @@
     <p class="mt-3 text-[13px] text-fg-2">{t('tg.app_only')}</p>
   {:else if !usableChat}
     <p class="mt-3 text-[13px] text-fg-2">{t('sc.use_chat_no')}</p>
+  {:else if updateOpen && update !== null && sc.configured && !changeBot}
+    <!-- update of a shortcut already on the iPhone: same chat and bot, nothing changes on this computer -->
+    {@const step = update}
+    <div class="mt-4 rounded-lg border border-line p-3">
+      <div class="text-sm font-medium">{t('sc.up_title')}</div>
+      <p class="mt-1 text-[13px] text-fg-2">{t('sc.up_same', chat, sc.bot)}</p>
+      <p class="mt-1 text-xs text-muted">{t('sc.up_old_ok')}</p>
+      <ol class="mt-3 space-y-3">
+        {#each updateSteps as [phone, title, how], i}
+          <li>
+            {@render stepTitle(i + 1, i < step, t(title))}
+            {#if i === step}
+              <div class="pl-7">
+                <p class="mt-1.5 text-[13px] text-fg-2">{@render where(phone, phone ? 'sc.on_iphone' : 'sc.on_computer')} {t(how)}</p>
+                {#if i === 0}
+                  {#if sc.outdated || sc.stale}<p class="mt-1.5 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{t(sc.outdated ? 'sc.up_outdated' : 'sc.stale')}</p>{/if}
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <button class="btn btn-primary btn-small" disabled={busy} onclick={sendCode}>
+                      {#if busy}<LoaderCircle size={14} class="spin" />{:else}<Send size={14} />{/if} {t('sc.send_saved')}
+                    </button>
+                    <button class="btn btn-text btn-small" disabled={busy} onclick={copyCode}><Copy size={14} /> {t('sc.copy_code')}</button>
+                  </div>
+                  <p class="mt-1 text-xs text-muted">{t('sc.s3_next')}</p>
+                  {#each warnings as w}<p class="mt-1 text-xs text-warn">{w}</p>{/each}
+                {:else if i === 2}
+                  <p class="mt-1 text-xs text-muted">{t('sc.up3_token')}</p>
+                  <p class="mt-1 flex items-start gap-1.5 text-xs text-warn"><ShieldAlert size={14} class="mt-px shrink-0" /> {t('sc.secret')}</p>
+                {:else if i === 3}
+                  <p class="mt-1 text-xs text-muted">{t('sc.up4_errors')}</p>
+                {/if}
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ol>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {#if step > 0}<button class="btn btn-small" disabled={busy} onclick={() => goUpdate(step - 1)}>{t('sc.up_back')}</button>{/if}
+        {#if step < updateSteps.length - 1}
+          <button class="btn btn-primary btn-small" disabled={busy} onclick={() => goUpdate(step + 1)}>{t('sc.up_next')}</button>
+        {:else}
+          <button class="btn btn-primary btn-small" disabled={busy} onclick={endUpdate}>{t('sc.up_done')}</button>
+        {/if}
+        <button class="btn btn-text btn-small" disabled={busy} onclick={() => (updateOpen = false)}>{t('sc.up_later')}</button>
+        <button class="btn btn-text btn-small" disabled={busy} onclick={endUpdate}>{t('common.cancel')}</button>
+      </div>
+    </div>
+    {#if error}<p class="mt-3 text-sm text-warn" role="alert">{error}</p>{/if}
   {:else}
+    {#if sc.configured && !changeBot}
+      <!-- this computer knows only the code it saved, never which copy is installed on the iPhone -->
+      <div class="mt-4 rounded-lg px-3 py-2 text-[13px] {sc.sent && (sc.outdated || sc.stale) ? 'bg-warn-soft text-warn' : 'bg-surface-2 text-fg-2'}">
+        <p>{t(!sc.sent ? 'sc.up_none' : sc.outdated ? 'sc.up_outdated' : sc.stale ? 'sc.stale' : 'sc.up_unknown')}</p>
+        <button class="btn btn-small mt-2" disabled={busy} onclick={() => goUpdate(update ?? 0)}>{t(update === null ? 'sc.up_title' : 'sc.up_resume')}</button>
+      </div>
+    {/if}
     <ol class="mt-4 space-y-5">
-      <!-- 1. the bot, created by the user with BotFather -->
+      <!-- 1. the bot, created by the user with BotFather (an older version may have saved one already) -->
       <li>
-        {@render stepTitle(1, sc.configured, t('sc.s1_title'))}
+        {@render stepTitle(1, sc.configured || sc.legacy, t('sc.s1_title'))}
+        {#if sc.legacy}<p class="mt-1.5 ml-7 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{t('sc.legacy')}</p>{:else}
         <p class="mt-1.5 pl-7 text-[13px] text-fg-2">
           {@render where(true, 'sc.on_any')}
           {t('sc.s1_a')} <button type="button" class="font-medium text-accent hover:underline" onclick={() => openLink('https://t.me/BotFather')}>@BotFather</button>
@@ -86,6 +153,7 @@
         </p>
         <p class="mt-1 pl-7 text-xs text-muted">{t('sc.s1_next')}</p>
         <p class="mt-1 flex items-start gap-1.5 pl-7 text-xs text-warn"><ShieldAlert size={14} class="mt-px shrink-0" /> {t('sc.s1_no_token')}</p>
+        {/if}
       </li>
 
       <!-- 2. the bot added to the expenses chat by its public username -->

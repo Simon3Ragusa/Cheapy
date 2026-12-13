@@ -103,6 +103,8 @@ type CheckpointJSON struct {
 	ID               string   `json:"id"`
 	ValidatedBalance float64  `json:"validated_balance"`
 	Drift            *float64 `json:"drift"`
+
+	Accounts []AccountValue `json:"accounts"`
 }
 
 type ReviewData struct {
@@ -194,7 +196,7 @@ func (s *Service) Snapshot() (*Data, error) {
 	cps := []CheckpointJSON{}
 	for _, c := range s.Checkpoints() {
 		cps = append(cps, CheckpointJSON{c.Date, c.ActualBalance, c.EstimatedBalance, c.Adjustment, c.AdjustmentRef,
-			c.Expenses, c.Income, c.NTransactions, c.Note, c.CreatedAt, c.ID, c.ValidatedBalance(), s.Drift(c)})
+			c.Expenses, c.Income, c.NTransactions, c.Note, c.CreatedAt, c.ID, c.ValidatedBalance(), s.Drift(c), c.Accounts})
 	}
 
 	balance, _ := s.EstimatedBalance(now)

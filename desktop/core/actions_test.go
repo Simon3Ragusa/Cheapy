@@ -272,7 +272,7 @@ func TestDueFixedCosts(t *testing.T) {
 func TestCheckpointWithAdjustment(t *testing.T) {
 	s := emptyService(t)
 	s.AddTransactions([]Transaction{mov("2026-11-05", "Spesa", 100)})
-	cp, err := s.CreateCheckpoint(dt("2026-11-10T12:00"), 850, true, "")
+	cp, err := s.CreateCheckpoint(dt("2026-11-10T12:00"), 850, true, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestCheckpointWithAdjustment(t *testing.T) {
 	equal(t, "scostamento", *s.Drift(cp), 0)
 	s.AddTransactions([]Transaction{mov("2026-11-06", "Spesa", 7)})
 	equal(t, "scostamento dopo", *s.Drift(cp), -7)
-	if _, err := s.CreateCheckpoint(dt("2026-11-09T00:00"), 800, false, ""); err == nil {
+	if _, err := s.CreateCheckpoint(dt("2026-11-09T00:00"), 800, false, "", nil); err == nil {
 		t.Error("reviews must move forward in time")
 	}
 	s.DeleteCheckpoint(cp.ID, true)
@@ -340,7 +340,7 @@ func TestExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "anteprima", []int{len(pv.Valid), len(pv.ToMap), len(pv.Invalid), len(pv.FixedCosts)}, []int{2, 1, 1, 1})
-	res, err := s.ConfirmExport(pv, map[int64]string{2: "Cibo fuori"})
+	res, err := s.ConfirmExport(pv, map[int64]string{2: "Cibo fuori"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,9 +369,11 @@ func TestExportChatChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SwitchTelegramChat(100, 200); err != nil {
+		t.Fatal(err)
+	}
 	s.Settings.Channel = 200
-	s.Store.SaveBookmark(s.Settings, Bookmark{})
-	res, err := s.ConfirmExport(pv, nil)
+	res, err := s.ConfirmExport(pv, nil, nil)
 	if err != ErrExportChatChanged {
 		t.Fatalf("expected ErrExportChatChanged, got %v", err)
 	}

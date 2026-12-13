@@ -37,6 +37,10 @@ type ParsedMessage struct {
 	Error           string    `json:"error"`
 	Suggestion      string    `json:"suggestion"` // unknown category: the existing one it most looks like
 	Warning         string    `json:"warning"`    // valid but odd (an unusual amount): to check before saving
+
+	Deferred bool          `json:"-"` // left for later in an earlier export
+	Linked   bool          `json:"-"` // already there: tied by hand to Matches[0], not imported
+	Matches  []Transaction `json:"-"` // its row if already there; for Ambiguous, the "TG-<id>" rows of an older version
 }
 
 var (

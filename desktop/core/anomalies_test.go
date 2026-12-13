@@ -64,7 +64,8 @@ func TestExportAnomalies(t *testing.T) {
 	}
 	equal(t, "suggestions", []string{pv.ToMap[0].Suggestion, pv.ToMap[1].Suggestion}, []string{"Spesa", ""})
 
-	lines := anomalyLines(pv, map[int64]string{2: "Spesa"})
+	done := map[int64]string{1: ChoiceImport, 2: ChoiceImport, 3: ChoiceDiscard, 4: ChoiceDiscard, 5: ChoiceImport}
+	lines := anomalyLines(pv, map[int64]string{2: "Spesa"}, done)
 	want := []string{"«Speas, 8»: categoria «Speas» sconosciuta, salvato in «Spesa»",
 		"«Gelato, 3»: categoria «Gelato» sconosciuta, scartato", "«boh»: scartato", "«Spesa, 1250, pane»: salvato, ma importo insolito"}
 	if len(lines) != len(want) {
@@ -77,7 +78,12 @@ func TestExportAnomalies(t *testing.T) {
 	}
 	// a long list is cut
 	pv.Invalid = append(pv.Invalid, make([]ParsedMessage, 10)...)
-	if l := anomalyLines(pv, nil); len(l) != MaxAnomalyLines+1 || !strings.Contains(l[len(l)-1], "altri") {
+	done[0] = ChoiceDiscard
+	// left for later or linked: nothing to say in the chat
+	if l := anomalyLines(pv, nil, map[int64]string{1: ChoiceLater, 2: ChoiceLink}); len(l) != 0 {
+		t.Errorf("later/linked lines: %q", l)
+	}
+	if l := anomalyLines(pv, nil, done); len(l) != MaxAnomalyLines+1 || !strings.Contains(l[len(l)-1], "altri") {
 		t.Errorf("cut list: %d lines, last %q", len(l), l[len(l)-1])
 	}
 }

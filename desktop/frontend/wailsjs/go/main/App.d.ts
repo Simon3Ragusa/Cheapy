@@ -24,9 +24,9 @@ export function CompleteSetup(arg1:app.InitialSetup):Promise<void>;
 
 export function ConfigureShortcut(arg1:string):Promise<app.Shortcut>;
 
-export function ConfirmExport(arg1:Record<string, string>):Promise<app.ExportResultJSON>;
+export function ConfirmExport(arg1:Record<string, string>,arg2:Record<string, app.ExportChoiceJSON>):Promise<app.ExportResultJSON>;
 
-export function CreateCheckpoint(arg1:string,arg2:number,arg3:boolean,arg4:string):Promise<void>;
+export function CreateCheckpoint(arg1:string,arg2:number,arg3:boolean,arg4:string,arg5:Array<core.AccountValue>):Promise<void>;
 
 export function Data():Promise<core.Data>;
 

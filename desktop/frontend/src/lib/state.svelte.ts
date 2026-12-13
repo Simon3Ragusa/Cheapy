@@ -13,6 +13,7 @@ export type Dialog =
   | { kind: 'budget' }
   | { kind: 'bank' }
   | { kind: 'update' }
+  | { kind: 'account'; id: string }
 
 const savedTheme = localStorage.getItem('tema') // key and values kept from the first versions
 const darkAtStart = savedTheme ? savedTheme === 'scuro' : matchMedia('(prefers-color-scheme: dark)').matches

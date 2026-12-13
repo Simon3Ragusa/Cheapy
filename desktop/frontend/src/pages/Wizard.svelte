@@ -7,6 +7,8 @@
   import { nowISO, euro, parseAmount, decimalSep } from '../lib/format'
   import { i18n, LANGS, t, type Lang } from '../lib/i18n.svelte'
   import TelegramConnect from '../lib/components/TelegramConnect.svelte'
+  import AccountsEditor from '../lib/components/AccountsEditor.svelte'
+  import { summarize, type AccountRow } from '../lib/accounts'
   import Shortcut from './settings/Shortcut.svelte'
   import icon from '../assets/icon.png'
 
@@ -23,6 +25,9 @@
   // account
   let balance = $state('')
   let balanceDate = $state(now.slice(0, 10))
+  let rows = $state<AccountRow[]>([]) // none until the person adds one: a single balance, as always
+  const sum = $derived(summarize(rows))
+  const split = $derived(rows.some((r) => !r.excluded))
   // salary and goal
   let payDay = $state(27)
   let auto = $state(false)
@@ -40,14 +45,14 @@
   const incomes = $derived(categories.filter((c) => c.type === INCOME))
   let salaryCat = $state(app.data?.settings.salary_category ?? '')
 
-  const vBalance = $derived(parseAmount(balance))
+  const vBalance = $derived(split ? (sum.valid ? sum.total : NaN) : parseAmount(balance))
   const vGoal = $derived(goal.trim() ? parseAmount(goal) : 0)
   const vBudget = $derived(budget.trim() ? parseAmount(budget) : 0)
   const fixedValid = $derived(fixed.every((f) => f.description.trim() && f.category && parseAmount(f.amount) > 0 && f.day >= 1 && f.day <= 31))
 
   const canGoOn = $derived([
     true,
-    Number.isFinite(vBalance) && /^\d{4}-\d{2}-\d{2}$/.test(balanceDate),
+    Number.isFinite(vBalance) && /^\d{4}-\d{2}-\d{2}$/.test(balanceDate) && (!rows.length || sum.valid),
     vGoal >= 0 && (auto || (payDay >= 1 && payDay <= 31)) && incomes.length > 0,
     expenses.length > 0 && incomes.length > 0,
     fixedValid,
@@ -81,6 +86,7 @@
           settings: settingsIn(app.data!.settings, {
             initial_balance: vBalance, initial_balance_date: balanceDate === now.slice(0, 10) ? now : `${balanceDate}T00:00`,
             pay_day: auto ? 0 : Math.round(payDay), salary_category: salaryCat, savings_goal: vGoal,
+            accounts: rows.map((r) => ({ id: r.id, name: r.name.trim(), kind: r.kind })), initial_accounts: sum.values,
           }),
           categories: $state.snapshot(categories), fixed_costs: costs,
           budget: { total: vBudget, categories: {}, carry_over: false, alert_threshold: 80 },
@@ -146,14 +152,17 @@
             <h2 class="text-xl font-semibold tracking-tight">{t('wz.account')}</h2>
             <p class="mt-1 text-sm text-muted">{t('wz.account_hint')}</p>
             <div class="mt-6 grid grid-cols-2 gap-3">
-              <label><span class="label">{t('wz.balance')}</span>
-                <div class="relative">
-                  <!-- svelte-ignore a11y_autofocus -->
-                  <input class="field num pr-8 text-lg font-semibold" bind:value={balance} placeholder={zero} inputmode="decimal" autofocus />
-                  <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span></div></label>
+              {#if !split}
+                <label><span class="label">{t('wz.balance')}</span>
+                  <div class="relative">
+                    <!-- svelte-ignore a11y_autofocus -->
+                    <input class="field num pr-8 text-lg font-semibold" bind:value={balance} placeholder={zero} inputmode="decimal" autofocus />
+                    <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span></div></label>
+              {/if}
               <label><span class="label">{t('wz.on_day')}</span><input type="date" class="field py-[9px]" bind:value={balanceDate} max={now.slice(0, 10)} /></label>
             </div>
-            {#if balance && !Number.isFinite(vBalance)}<p class="hint text-neg!">{t('wz.write_number')}</p>{/if}
+            {#if !split && balance && !Number.isFinite(vBalance)}<p class="hint text-neg!">{t('wz.write_number')}</p>{/if}
+            <div class="mt-4"><AccountsEditor bind:rows {sum} /></div>
           {:else if step === 2}
             <h2 class="text-xl font-semibold tracking-tight">{t('wz.salary')}</h2>
             <p class="mt-1 text-sm text-muted">{t('wz.salary_hint')}</p>
@@ -253,7 +262,7 @@
         {/if}
       </div>
     </div>
-    {#if step === 1 && balance && Number.isFinite(vBalance)}
+    {#if step === 1 && (balance || split) && Number.isFinite(vBalance)}
       <p class="mt-3 text-center text-xs text-muted">{t('wz.starting_balance', euro(vBalance))}</p>
     {/if}
   </div>

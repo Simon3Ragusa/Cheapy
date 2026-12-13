@@ -9,6 +9,13 @@
     "log_in_chat": false,
     "initial_balance": 980.0,
     "initial_balance_date": "2025-12-01T00:00",
+    "accounts": [
+      { "id": "a0000001", "name": "Conto corrente", "kind": "bank" },
+      { "id": "a0000002", "name": "Contanti", "kind": "cash" },
+      { "id": "a0000003", "name": "Buono spesa", "kind": "restricted" },
+      { "id": "a0000004", "name": "Prestito a un amico", "kind": "receivable" }
+    ],
+    "initial_accounts": null,
     "chat_commands": false,
     "monthly_report": false,
     "review_reminder_days": 14,
@@ -5478,7 +5485,13 @@
         "created_at": "2026-12-03T17:46",
         "id": "c9862f38",
         "validated_balance": 4850.12,
-        "drift": 0.0
+        "drift": 0.0,
+        "accounts": [
+          { "id": "a0000001", "name": "Conto corrente", "kind": "bank", "amount": 4560.12 },
+          { "id": "a0000002", "name": "Contanti", "kind": "cash", "amount": 120.0 },
+          { "id": "a0000003", "name": "Buono spesa", "kind": "restricted", "amount": 20.0 },
+          { "id": "a0000004", "name": "Prestito a un amico", "kind": "receivable", "amount": 150.0 }
+        ]
       },
       {
         "date": "2026-11-01T10:00",
@@ -5493,7 +5506,12 @@
         "created_at": "2026-12-03T17:46",
         "id": "8012aa17",
         "validated_balance": 4993.1,
-        "drift": 0.0
+        "drift": 0.0,
+        "accounts": [
+          { "id": "a0000001", "name": "Conto corrente", "kind": "bank", "amount": 4650.0 },
+          { "id": "a0000002", "name": "Contanti", "kind": "cash", "amount": 85.6 },
+          { "id": "a0000004", "name": "Prestito a un amico", "kind": "receivable", "amount": 257.5 }
+        ]
       }
     ],
     "pending": [

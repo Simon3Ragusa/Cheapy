@@ -19,6 +19,7 @@
   import BudgetDialog from './dialogs/BudgetDialog.svelte'
   import BankDialog from './dialogs/BankDialog.svelte'
   import UpdateDialog from './dialogs/UpdateDialog.svelte'
+  import AccountDialog from './dialogs/AccountDialog.svelte'
 
   let ready = $state(false)
   let bank = $state(false)
@@ -93,7 +94,8 @@
     {:else if ui.dialog.kind === 'review'}<ReviewDialog />
     {:else if ui.dialog.kind === 'budget'}<BudgetDialog />
     {:else if ui.dialog.kind === 'bank'}<BankDialog />
-    {:else if ui.dialog.kind === 'update'}<UpdateDialog />{/if}
+    {:else if ui.dialog.kind === 'update'}<UpdateDialog />
+    {:else if ui.dialog.kind === 'account'}<AccountDialog id={ui.dialog.id} />{/if}
   {/key}
 {/if}
 

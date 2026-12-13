@@ -63,6 +63,9 @@ type SettingsJSON struct {
 	BotUsername            string  `json:"bot_username"`
 	Language               string  `json:"language"`
 	BetaUpdates            bool    `json:"beta_updates,omitempty"` // the interface reads it from Info
+
+	Accounts        []Account      `json:"accounts"`
+	InitialAccounts []AccountValue `json:"initial_accounts"`
 }
 
 func CategoriesJSON(c []Category) []CategoryJSON {

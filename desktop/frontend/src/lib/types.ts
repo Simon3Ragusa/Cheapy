@@ -102,7 +102,11 @@ export interface Checkpoint {
   note: string
   created_at: string
   drift: number | null
+  accounts: AccountValue[] | null // what each account showed (null: a single balance)
 }
+
+export interface Account { id: string; name: string; kind: string }
+export interface AccountValue extends Account { amount: number }
 
 export interface FixedCost {
   id: string
@@ -118,6 +122,8 @@ export interface FixedCost {
 export interface Settings {
   initial_balance: number
   initial_balance_date: string
+  accounts: Account[] | null
+  initial_accounts: AccountValue[] | null
   output_dir: string
   pay_day: number
   salary_category: string

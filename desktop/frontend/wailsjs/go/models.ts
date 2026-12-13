@@ -165,6 +165,20 @@ export namespace app {
 	        this.months = source["months"];
 	    }
 	}
+	export class ExportChoiceJSON {
+	    action: string;
+	    ref: string;
+
+	    static createFrom(source: any = {}) {
+	        return new ExportChoiceJSON(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.action = source["action"];
+	        this.ref = source["ref"];
+	    }
+	}
 	export class ExportResultJSON {
 	    months: string[];
 	    added: number;
@@ -403,6 +417,8 @@ export namespace app {
 	    bot: string;
 	    sent: boolean;
 	    stale: boolean;
+	    outdated: boolean;
+	    legacy: boolean;
 	    guide: string;
 	    download: string;
 
@@ -416,6 +432,8 @@ export namespace app {
 	        this.bot = source["bot"];
 	        this.sent = source["sent"];
 	        this.stale = source["stale"];
+	        this.outdated = source["outdated"];
+	        this.legacy = source["legacy"];
 	        this.guide = source["guide"];
 	        this.download = source["download"];
 	    }
@@ -511,7 +529,25 @@ export namespace chat {
 }
 
 export namespace core {
-	
+
+	export class AccountValue {
+	    id: string;
+	    name: string;
+	    kind: string;
+	    amount: number;
+
+	    static createFrom(source: any = {}) {
+	        return new AccountValue(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.amount = source["amount"];
+	    }
+	}
 	export class OrderedMap {
 	    Keys: string[];
 	    Values: Record<string, number>;

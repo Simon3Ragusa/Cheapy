@@ -11,6 +11,42 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+func TestReviewDoesNotKeepAdjustmentWhenCheckpointWriteFails(t *testing.T) {
+	s := emptyService(t)
+	tmp := filepath.Join(s.Store.DataDir(), "revisioni.tmp")
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	when := dt("2026-11-10T12:00")
+	before, _ := s.EstimatedBalance(when)
+	_, err := s.CreateCheckpoint(when, 0, true, "", []AccountValue{{Name: "Conto", Amount: before - 10}})
+	if err == nil {
+		t.Fatal("review unexpectedly saved with a blocked checkpoint write")
+	}
+	after, _ := s.EstimatedBalance(when)
+	if before != after || len(s.Settings.Accounts) != 0 || len(s.Checkpoints()) != 0 {
+		t.Fatal("failed review changed the balance, accounts or checkpoints")
+	}
+}
+
+func TestExportConfirmStopsIfAnotherStatementBecomesUnreadable(t *testing.T) {
+	s, _ := tgService(t, -10001, RawMessage{ID: 1, Date: dt("2026-11-10T12:00"), Text: "Spesa, 10"})
+	pv := prepare(t, s, false)
+	if err := os.MkdirAll(s.OutputDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	other := MonthFile(s.OutputDir(), ymOf(dt("2026-10-10")))
+	if err := os.WriteFile(other, []byte("not an Excel file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ConfirmExport(pv, nil, nil); err == nil {
+		t.Fatal("export proceeded with an unreadable statement")
+	}
+	if bm, err := s.Store.Bookmark(s.Settings); err != nil || bm.MsgID != 0 {
+		t.Fatalf("unexpected bookmark after failed export: %+v, %v", bm, err)
+	}
+}
+
 // Rewrites never lose rows that cannot be read: they stop and leave files and configuration as they were.
 
 // statement writes a synthetic Transactions sheet (header + rows, nil = truly empty row).

@@ -1,30 +1,47 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { CircleAlert, LoaderCircle, RotateCcw, Send, TriangleAlert } from '@lucide/svelte'
-  import { confirmExport, prepareExport, type ExportPreview, type TelegramMessage } from '../lib/api'
+  import { confirmExport, prepareExport, type ExportAction, type ExportPreview, type TelegramMessage } from '../lib/api'
   import { app, notify, run, ui } from '../lib/state.svelte'
   import { euro, dayMonthShort, time } from '../lib/format'
   import { t, tn } from '../lib/i18n.svelte'
-  import { EXPENSE, INCOME } from '../lib/types'
+  import { EXPENSE, INCOME, type Transaction } from '../lib/types'
   import Modal from '../lib/components/Modal.svelte'
 
   let { fromStart = false }: { fromStart?: boolean } = $props()
   const close = () => (ui.dialog = null)
   const d = app.data!
 
+  type Tab = 'valid' | 'to_map' | 'invalid' | 'fixed' | 'ambiguous' | 'present'
   let preview = $state<ExportPreview | null>(null)
   let error = $state('')
   let busy = $state(true)
   let mapping = $state<Record<string, string>>({})
-  let tab = $state<'valid' | 'to_map' | 'invalid' | 'fixed'>('valid')
+  let action = $state<Record<string, ExportAction>>({})
+  let linkRef = $state<Record<string, string>>({})
+  let tab = $state<Tab>('valid')
+  let fMonth = $state('')
+  let fCat = $state('')
+  let fAmount = $state('')
 
   async function load(all: boolean) {
     busy = true; error = ''; preview = null
     try {
-      preview = await prepareExport(all)
+      const p = await prepareExport(all)
       // a category written almost right starts on the one it looks like: the person can still change it
-      mapping = Object.fromEntries(preview.to_map.map((m) => [String(m.id), m.suggestion]))
-      tab = preview.to_map.length ? 'to_map' : preview.valid.length ? 'valid' : preview.fixed_costs.length ? 'fixed' : 'invalid'
+      mapping = Object.fromEntries(p.to_map.map((m) => [String(m.id), m.suggestion]))
+      // what was left for later, or may already be saved by an older version, stays as it is until chosen
+      const first = (m: TelegramMessage, usual: ExportAction): [string, ExportAction] => [String(m.id), m.deferred ? 'later' : usual]
+      action = Object.fromEntries([
+        ...p.valid.map((m) => first(m, 'import')),
+        ...p.to_map.map((m) => first(m, m.suggestion ? 'import' : 'discard')),
+        ...p.invalid.map((m) => first(m, 'discard')),
+        ...p.ambiguous.map((m) => first(m, 'later')),
+      ])
+      linkRef = {}
+      fMonth = fCat = fAmount = ''
+      tab = p.to_map.length ? 'to_map' : p.ambiguous.length ? 'ambiguous' : p.valid.length ? 'valid' : p.fixed_costs.length ? 'fixed' : 'invalid'
+      preview = p
     } catch (e) {
       error = (e as Error).message
     }
@@ -33,14 +50,57 @@
   onMount(() => load(fromStart))
 
   const typeOf = (name: string) => d.categories.find((c) => c.name === name)?.type ?? EXPENSE
-  const mapped = $derived(Object.values(mapping).filter(Boolean).length)
-  const toSave = $derived(preview ? preview.valid.length + mapped + preview.fixed_costs.length : 0)
-  const rejected = $derived(preview ? preview.invalid.length + preview.to_map.length - mapped : 0)
-  const empty = $derived(!!preview && !preview.valid.length && !preview.to_map.length && !preview.fixed_costs.length && !preview.invalid.length)
+  const catOf = (m: TelegramMessage) => m.category || mapping[String(m.id)] || ''
+  const candidates = $derived(preview ? [...preview.valid, ...preview.to_map, ...preview.invalid, ...preview.ambiguous] : [])
+  const count = (a: ExportAction) => candidates.filter((m) => action[String(m.id)] === a).length
+  // what will really be done: an import without a category or a link without a row blocks the save
+  const toImport = $derived(candidates.filter((m) => action[String(m.id)] === 'import').length)
+  const toLink = $derived(count('link'))
+  const toLater = $derived(count('later'))
+  const rejected = $derived(count('discard'))
+  const toSave = $derived(preview ? toImport + preview.fixed_costs.length : 0)
+  const incomplete = $derived(candidates.some((m) => {
+    const a = action[String(m.id)]
+    return (a === 'import' && !catOf(m)) || (a === 'link' && !linkRef[String(m.id)])
+  }))
+  const empty = $derived(!!preview && !candidates.length && !preview.fixed_costs.length)
+
+  // filters: month, category (also the one chosen or written), exact amount
+  const months = $derived([...new Set([...candidates, ...(preview?.present ?? [])].map((m) => m.date.slice(0, 7)))].sort())
+  const cats = $derived([...new Set([...candidates, ...(preview?.present ?? [])].map((m) => catOf(m) || m.written_category).filter(Boolean))].sort())
+  const shown = (m: TelegramMessage) => {
+    const amount = Number(fAmount.replace(',', '.'))
+    return (!fMonth || m.date.startsWith(fMonth)) && (!fCat || (catOf(m) || m.written_category) === fCat) &&
+      (!fAmount.trim() || (!Number.isNaN(amount) && Math.abs(m.amount - amount) < 0.005))
+  }
+
+  // the two newer cards only when they have something
+  const cards = $derived(preview ? ([
+    ['valid', t('ex.ready'), preview.valid.length, preview.valid.some((m) => m.warning) ? 'text-warn' : ''],
+    ['to_map', t('ex.to_fix'), preview.to_map.length, preview.to_map.some((m) => !catOf(m)) ? 'text-warn' : ''],
+    ['ambiguous', t('ex.to_check'), preview.ambiguous.length, 'text-warn'],
+    ['fixed', t('ov.fixed_costs'), preview.fixed_costs.length, ''],
+    ['invalid', t('ex.rejected'), preview.invalid.length, ''],
+    ['present', t('ex.present'), preview.present.length, ''],
+  ] as [Tab, string, number, string][]).filter(([id, , n]) => n || (id !== 'ambiguous' && id !== 'present')) : [])
+
+  const rowText = (r: Transaction) =>
+    `${dayMonthShort(r.date)} · ${r.category} · ${euro(r.type === EXPENSE ? -r.amount : r.amount, true)}${r.note ? ` · ${r.note}` : ''}`
+
+  // rows a message may be linked to: the older version's row first, then its month; never another message's
+  const otherMessage = (ref: string, id: number) => { const r = /^TG-(\d+)(@|$)/.exec(ref); return !!r && Number(r[1]) !== id }
+  const targets = (m: TelegramMessage): Transaction[] => {
+    const month = d.months[m.date.slice(0, 7)]?.transactions ?? []
+    return [...m.matches, ...month.filter((r) => !m.matches.some((x) => x.ref === r.ref))].filter((r) => !otherMessage(r.ref, m.id))
+  }
 
   async function confirm() {
     busy = true
-    const r = await run(() => confirmExport(mapping), (res) =>
+    const choices = Object.fromEntries(candidates.map((m) => {
+      const id = String(m.id)
+      return [id, { action: action[id], ref: action[id] === 'link' ? linkRef[id] : '' }]
+    }))
+    const r = await run(() => confirmExport(mapping, choices), (res) =>
       res.added ? (res.months.length > 1 ? tn('ex.saved_months', res.added, res.months.length) : tn('ex.saved', res.added)) : t('ex.nothing_new'),
       (res) => res.months.at(-1))
     busy = false
@@ -54,21 +114,43 @@
 </script>
 
 {#snippet line(m: TelegramMessage, cat: string)}
-  <div class="flex items-center gap-3 py-2">
+  <div class="flex min-w-0 flex-1 items-center gap-3">
     <span class="num w-[70px] shrink-0 text-xs text-muted">{dayMonthShort(m.date)} · {time(m.date)}</span>
     <div class="min-w-0 flex-1">
-      <div class="truncate text-sm">{m.note || cat}</div>
-      <div class="truncate text-xs text-muted">{cat}</div>
+      <div class="truncate text-sm">{m.note || cat || m.text}</div>
+      <div class="truncate text-xs text-muted">{cat || m.error}{m.deferred ? ` · ${t('ex.deferred')}` : ''}</div>
     </div>
-    <span class="num text-sm font-medium {typeOf(cat) === INCOME ? 'text-pos' : ''} {m.warning ? 'text-warn!' : ''}">{euro(typeOf(cat) === EXPENSE ? -m.amount : m.amount, true)}</span>
+    {#if !m.error}
+      <span class="num text-sm font-medium {typeOf(cat) === INCOME ? 'text-pos' : ''} {m.warning ? 'text-warn!' : ''}">{euro(typeOf(cat) === EXPENSE ? -m.amount : m.amount, true)}</span>
+    {/if}
   </div>
-  {#if m.warning}
-    <div class="-mt-1 flex items-center gap-1.5 pb-2 pl-[82px] text-xs text-warn"><TriangleAlert size={13} /> {m.warning} · «{m.text}»</div>
-  {/if}
+{/snippet}
+
+{#snippet decide(m: TelegramMessage, canImport: boolean)}
+  {@const id = String(m.id)}
+  <div class="flex shrink-0 flex-col items-end gap-1">
+    <select class="field w-36! py-1.5 text-[13px]" bind:value={action[id]}>
+      {#if canImport}<option value="import">{t('ex.import')}</option>{/if}
+      <option value="link">{t('ex.link')}</option>
+      <option value="later">{t('ex.later')}</option>
+      <option value="discard">{t('ex.discard')}</option>
+    </select>
+    {#if action[id] === 'import' && !m.category}
+      <select class="field w-44! py-1.5 text-[13px]" bind:value={mapping[id]}>
+        <option value="">{t('ex.pick_category')}</option>
+        {#each d.categories as c (c.name)}<option value={c.name}>{c.name}{c.type === INCOME ? ` (${t('ex.income_short')})` : ''}</option>{/each}
+      </select>
+    {:else if action[id] === 'link'}
+      <select class="field w-56! py-1.5 text-[13px]" bind:value={linkRef[id]}>
+        <option value="">{t('ex.pick_row')}</option>
+        {#each targets(m) as r (r.ref)}<option value={r.ref}>{rowText(r)}</option>{/each}
+      </select>
+    {/if}
+  </div>
 {/snippet}
 
 <Modal title={preview?.from_start || fromStart ? t('ex.reread') : t('nav.export')}
-  subtitle={t('ex.subtitle')} width={640} onclose={close}>
+  subtitle={t('ex.subtitle')} width={720} onclose={close}>
   {#if busy && !preview}
     <div class="flex flex-col items-center gap-3 py-12 text-sm text-muted">
       <LoaderCircle size={24} class="spin" /> {t('ex.reading')}
@@ -97,36 +179,58 @@
         <span>{tn('ex.anomalies', preview.anomalies)}{d.settings.log_in_chat ? ` ${t('ex.anomalies_chat')}` : ''}</span>
       </div>
     {/if}
-    <div class="mb-4 grid grid-cols-4 gap-2">
-      {#each [
-        ['valid', t('ex.ready'), preview.valid.length, preview.valid.some((m) => m.warning) ? 'text-warn' : ''],
-        ['to_map', t('ex.to_fix'), preview.to_map.length, preview.to_map.length - mapped ? 'text-warn' : ''],
-        ['fixed', t('ov.fixed_costs'), preview.fixed_costs.length, ''],
-        ['invalid', t('ex.rejected'), preview.invalid.length, ''],
-      ] as [id, name, n, cls] (id)}
+    <div class="mb-3 grid gap-2" style="grid-template-columns: repeat({cards.length}, minmax(0, 1fr))">
+      {#each cards as [id, name, n, cls] (id)}
         <button class="rounded-xl border px-3 py-2 text-left transition {tab === id ? 'border-accent bg-accent-soft/50' : 'border-line hover:bg-surface-2'}"
-          onclick={() => (tab = id as typeof tab)} disabled={!n}>
-          <div class="text-xs text-muted">{name}</div>
+          onclick={() => (tab = id)} disabled={!n}>
+          <div class="truncate text-xs text-muted">{name}</div>
           <div class="num text-lg font-semibold {cls}">{n}</div>
         </button>
       {/each}
     </div>
 
+    {#if tab !== 'fixed'}
+      <div class="mb-2 flex gap-2">
+        <select class="field py-1.5 text-[13px]" bind:value={fMonth}>
+          <option value="">{t('ex.all_months')}</option>
+          {#each months as k (k)}<option value={k}>{d.months[k]?.name ?? k}</option>{/each}
+        </select>
+        <select class="field py-1.5 text-[13px]" bind:value={fCat}>
+          <option value="">{t('ex.all_categories')}</option>
+          {#each cats as c (c)}<option value={c}>{c}</option>{/each}
+        </select>
+        <input class="field num w-28! py-1.5 text-[13px]" inputmode="decimal" placeholder={t('ex.amount_filter')} bind:value={fAmount} />
+      </div>
+    {/if}
+
     <div class="divide-y divide-line">
       {#if tab === 'valid'}
-        {#each preview.valid as m (m.id)}{@render line(m, m.category)}{/each}
+        {#each preview.valid.filter(shown) as m (m.id)}
+          <div class="flex items-center gap-3 py-2">{@render line(m, m.category)}{@render decide(m, true)}</div>
+          {#if m.warning}
+            <div class="-mt-1 flex items-center gap-1.5 pb-2 pl-[82px] text-xs text-warn"><TriangleAlert size={13} /> {m.warning} · «{m.text}»</div>
+          {/if}
+        {/each}
       {:else if tab === 'to_map'}
         <p class="pb-2 text-[13px] text-fg-2">{t('ex.to_map_hint')}</p>
-        {#each preview.to_map as m (m.id)}
+        {#each preview.to_map.filter(shown) as m (m.id)}
           <div class="flex items-center gap-3 py-2">
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm"><span class="rounded bg-warn-soft px-1.5 py-px font-medium text-warn">{m.written_category}</span> {m.note}</div>
-              <div class="num text-xs text-muted">{dayMonthShort(m.date)} · {time(m.date)} · {euro(m.amount)}{m.suggestion ? ` · ${t('ex.maybe', m.suggestion)}` : ''}</div>
+              <div class="num text-xs text-muted">{dayMonthShort(m.date)} · {time(m.date)} · {euro(m.amount)}{m.suggestion ? ` · ${t('ex.maybe', m.suggestion)}` : ''}{m.deferred ? ` · ${t('ex.deferred')}` : ''}</div>
             </div>
-            <select class="field w-44! py-1.5 text-[13px]" bind:value={mapping[String(m.id)]}>
-              <option value="">{t('ex.discard')}</option>
-              {#each d.categories as c (c.name)}<option value={c.name}>{c.name}{c.type === INCOME ? ` (${t('ex.income_short')})` : ''}</option>{/each}
-            </select>
+            {@render decide(m, true)}
+          </div>
+        {/each}
+      {:else if tab === 'ambiguous'}
+        <p class="pb-2 text-[13px] text-fg-2">{t('ex.ambiguous_hint')}</p>
+        {#each preview.ambiguous.filter(shown) as m (m.id)}
+          <div class="flex items-start gap-3 py-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-3">{@render line(m, catOf(m) || m.written_category)}</div>
+              {#each m.matches as r (r.ref)}<div class="truncate pl-[82px] text-xs text-muted">≈ {rowText(r)}</div>{/each}
+            </div>
+            {@render decide(m, true)}
           </div>
         {/each}
       {:else if tab === 'fixed'}
@@ -138,12 +242,23 @@
             <span class="num text-sm font-medium">{euro(-m.amount, true)}</span>
           </div>
         {/each}
+      {:else if tab === 'present'}
+        <p class="pb-2 text-[13px] text-fg-2">{t('ex.present_hint')}</p>
+        {#each preview.present.filter(shown) as m (m.id)}
+          <div class="flex items-center gap-3 py-2">
+            {@render line(m, m.matches[0]?.category || catOf(m))}
+            <span class="rounded bg-surface-2 px-1.5 py-px text-xs text-muted">{m.linked ? t('ex.linked') : t('ex.imported')}</span>
+          </div>
+        {/each}
       {:else}
         <p class="pb-2 text-[13px] text-fg-2">{t('ex.invalid_hint')}{d.settings.mark_exported ? t('ex.invalid_marked') : ''}.</p>
-        {#each preview.invalid as m (m.id)}
-          <div class="py-2">
-            <div class="truncate text-sm">{m.text}</div>
-            <div class="text-xs text-muted">{dayMonthShort(m.date)} · {m.error}</div>
+        {#each preview.invalid.filter(shown) as m (m.id)}
+          <div class="flex items-center gap-3 py-2">
+            <div class="min-w-0 flex-1">
+              <div class="truncate text-sm">{m.text}</div>
+              <div class="text-xs text-muted">{dayMonthShort(m.date)} · {m.error}{m.deferred ? ` · ${t('ex.deferred')}` : ''}</div>
+            </div>
+            {@render decide(m, false)}
           </div>
         {/each}
       {/if}
@@ -162,9 +277,9 @@
     {/if}
     <button class="btn btn-text" onclick={close}>{empty || error ? t('common.close') : t('common.cancel')}</button>
     {#if preview && !empty}
-      <button class="btn btn-primary" disabled={busy} onclick={confirm}>
+      <button class="btn btn-primary" disabled={busy || incomplete} onclick={confirm}>
         {#if busy}<LoaderCircle size={15} class="spin" />{/if}
-        {tn('ex.save_n', toSave)}{rejected ? ` · ${t('ex.discard_n', rejected)}` : ''}
+        {tn('ex.save_n', toSave)}{toLink ? ` · ${t('ex.link_n', toLink)}` : ''}{toLater ? ` · ${t('ex.later_n', toLater)}` : ''}{rejected ? ` · ${t('ex.discard_n', rejected)}` : ''}
       </button>
     {/if}
   {/snippet}

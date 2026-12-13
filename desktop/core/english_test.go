@@ -117,11 +117,11 @@ func TestExcelBothLanguages(t *testing.T) {
 func TestAdjustmentCategoryAnyLanguage(t *testing.T) {
 	s := emptyService(t)
 	s.AddTransactions([]Transaction{mov("2026-11-05", "Spesa", 100)})
-	if _, err := s.CreateCheckpoint(dt("2026-11-10T12:00"), 850, true, ""); err != nil {
+	if _, err := s.CreateCheckpoint(dt("2026-11-10T12:00"), 850, true, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	english(t)
-	if _, err := s.CreateCheckpoint(dt("2026-11-11T12:00"), 800, true, ""); err != nil {
+	if _, err := s.CreateCheckpoint(dt("2026-11-11T12:00"), 800, true, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	n := 0

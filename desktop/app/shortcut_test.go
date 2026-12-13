@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -77,6 +78,86 @@ func TestStaleCode(t *testing.T) {
 	}
 	if !staleCode("not json", s, cats) {
 		t.Error("unreadable code: stale")
+	}
+}
+
+// Updating the shortcut of an existing user (synthetic data only): the status tells an older saved setup
+// from a current one and a token-only legacy setup, never shows the token, and a failed or cancelled
+// update leaves chat, bot, saved code, bookmark and discards as they were.
+func TestShortcutUpgrade(t *testing.T) {
+	cats := []core.Category{{Name: "Spesa", Type: core.Expense}}
+	s := core.Settings{Channel: -1001234567890, BotUsername: "prova_spese_bot", BookmarkFile: "data/segnalibro.json"}
+	store := core.NewStore(t.TempDir())
+	a := &App{svc: &core.Service{Store: store, Settings: s, Categories: cats}}
+	status := func() Shortcut {
+		sc, err := a.shortcutStatus()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *sc
+	}
+
+	if sc := status(); !sc.Configured || sc.Sent || sc.Outdated || sc.Legacy {
+		t.Errorf("bot without a saved code: %+v", sc)
+	}
+
+	p, _, _ := iphoneProfile(s.Channel, cats)
+	p.Bot, p.BotID = s.BotUsername, "4242"
+	p.V = 1 // saved by an older version
+	old, _ := json.Marshal(p)
+	bm := core.TelegramState{Bookmark: core.Bookmark{MsgID: 77, Chat: s.Channel}, Discarded: []string{core.TgRef(s.Channel, 5)}}
+	if err := store.SaveTelegramState(s, bm); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveChatState(core.ChatState{LastCommandID: 9, ShortcutCode: string(old)}); err != nil {
+		t.Fatal(err)
+	}
+	bmBefore, _ := os.ReadFile(store.Resolve(s.BookmarkFile))
+	if sc := status(); !sc.Configured || !sc.Sent || !sc.Outdated || !sc.Stale || sc.Bot != s.BotUsername {
+		t.Errorf("older saved setup: %+v", sc)
+	}
+
+	// the update fails before anything is sent (here: no Telegram): the old code and the rest stay
+	if _, err := a.SendShortcutCode(); err == nil {
+		t.Fatal("sent without Telegram")
+	}
+	if cs, _ := store.ChatState(); cs.ShortcutCode != string(old) || cs.LastCommandID != 9 {
+		t.Errorf("chat state changed: %+v", cs)
+	}
+	if b, _ := os.ReadFile(store.Resolve(s.BookmarkFile)); string(b) != string(bmBefore) {
+		t.Errorf("bookmark changed: %s", b)
+	}
+	if !reflect.DeepEqual(a.svc.Settings, s) {
+		t.Errorf("settings changed: %+v", a.svc.Settings)
+	}
+
+	// the update done: the current code is remembered, nothing else is touched
+	p.V = ProfileVersion
+	cur, _ := json.Marshal(p)
+	if err := a.rememberCode(string(cur)); err != nil {
+		t.Fatal(err)
+	}
+	if sc := status(); !sc.Sent || sc.Outdated || sc.Stale {
+		t.Errorf("updated setup: %+v", sc)
+	}
+	if cs, _ := store.ChatState(); cs.LastCommandID != 9 {
+		t.Errorf("chat state lost: %+v", cs)
+	}
+	if b, _ := os.ReadFile(store.Resolve(s.BookmarkFile)); string(b) != string(bmBefore) {
+		t.Errorf("bookmark changed: %s", b)
+	}
+
+	// an older version kept only the token: the username is asked for, the token never leaves
+	a.svc.Settings.BotUsername, a.svc.Settings.BotToken = "", "123456:TOKENFINTOTOKENFINTOTOKENFINTO00"
+	sc := status()
+	if !sc.Legacy || sc.Configured {
+		t.Errorf("legacy setup: %+v", sc)
+	}
+	if b, _ := json.Marshal(sc); strings.Contains(string(b), "TOKENFINTO") {
+		t.Errorf("token exposed: %s", b)
+	}
+	if codeVersion("not json") != 0 {
+		t.Error("unreadable code has a version")
 	}
 }
 

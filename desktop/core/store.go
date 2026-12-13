@@ -53,6 +53,9 @@ type Settings struct {
 	BotUsername            string  `json:"bot_username,omitempty"`
 	Language               string  `json:"language,omitempty"`     // "it" | "en"; empty = the system's
 	BetaUpdates            bool    `json:"beta_updates,omitempty"` // hidden option: updates also to the pre-releases
+
+	Accounts        []Account      `json:"conti,omitempty"`                // empty = a single balance, as always
+	InitialAccounts []AccountValue `json:"saldo_iniziale_conti,omitempty"` // their values at InitialBalanceDate
 }
 
 // DefaultSettings for a new installation in the given language.
@@ -191,6 +194,9 @@ type Checkpoint struct {
 	Note             string  `json:"note"`
 	CreatedAt        string  `json:"creato_il"`
 	ID               string  `json:"id"`
+
+	// what each account showed (their sum is ActualBalance; the adjustment is never spread on them)
+	Accounts []AccountValue `json:"conti,omitempty"`
 }
 
 func (c Checkpoint) ValidatedBalance() float64 { return Round2(c.EstimatedBalance + c.Adjustment) }
@@ -270,11 +276,44 @@ type ChatState struct {
 	ShortcutCode string `json:"comando_codice,omitempty"` // last iPhone setup code given (no secret inside)
 }
 
-// Bookmark: the last Telegram message already exported.
+// Bookmark: the last Telegram message already exported. It only saves reading: what is already saved is
+// recognised by the ref of its row, never by the bookmark.
 type Bookmark struct {
-	MsgID       int64  `json:"msg_id"`
-	MessageDate string `json:"data_messaggio"`
-	ExportedAt  string `json:"esportato_il"`
+	MsgID       int64   `json:"msg_id"`
+	MessageDate string  `json:"data_messaggio"`
+	ExportedAt  string  `json:"esportato_il"`
+	Chat        int64   `json:"chat,omitempty"`      // the flat one: its chat (0 = written by an older version)
+	Deferred    []int64 `json:"rimandati,omitempty"` // messages left for later: read again until decided
+}
+
+// TelegramState is the bookmark file. The flat fields are the chosen chat's bookmark, as older versions
+// read and wrote it; Chats keeps one per chat, Links the messages tied by hand to an existing row.
+type TelegramState struct {
+	Bookmark
+	Chats map[int64]Bookmark `json:"segnalibri_chat,omitempty"`
+	Links map[string]string  `json:"collegati,omitempty"` // TgRef(chat, msg) -> ref of the row
+	// TgRef(chat, msg) of the messages discarded by hand or by default: never proposed again, not even rereading
+	Discarded []string `json:"scartati,omitempty"`
+}
+
+// checkpoint: the chat's own bookmark. A flat one from an older version belongs to the chat chosen when it
+// was written, which is the one in the settings: choosing another chat always reset it.
+func (st *TelegramState) checkpoint(chat, chosen int64) Bookmark {
+	if b, ok := st.Chats[chat]; ok {
+		return b
+	}
+	if st.Chat == 0 && chat == chosen && chat != 0 {
+		return Bookmark{MsgID: st.MsgID, MessageDate: st.MessageDate, ExportedAt: st.ExportedAt}
+	}
+	return Bookmark{}
+}
+
+func (st *TelegramState) setCheckpoint(chat int64, b Bookmark) {
+	if st.Chats == nil {
+		st.Chats = map[int64]Bookmark{}
+	}
+	b.Chat = 0
+	st.Chats[chat] = b
 }
 
 // ------------------------------------------------------------------ reading/writing the JSON files
@@ -405,12 +444,16 @@ func (a *Store) SaveCheckpoints(c []Checkpoint) error {
 }
 
 func (a *Store) Bookmark(s Settings) (Bookmark, error) {
-	var sb Bookmark
-	_, err := readJSON(a.Resolve(s.BookmarkFile), &sb)
-	return sb, err
+	st, err := a.TelegramState(s)
+	return st.Bookmark, err
 }
-func (a *Store) SaveBookmark(s Settings, sb Bookmark) error {
-	return writeJSON(a.Resolve(s.BookmarkFile), sb)
+func (a *Store) TelegramState(s Settings) (TelegramState, error) {
+	var st TelegramState
+	_, err := readJSON(a.Resolve(s.BookmarkFile), &st)
+	return st, err
+}
+func (a *Store) SaveTelegramState(s Settings, st TelegramState) error {
+	return writeJSON(a.Resolve(s.BookmarkFile), st)
 }
 
 // NewID: 8 hex characters, like uuid4().hex[:8] in the first version.

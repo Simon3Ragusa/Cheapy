@@ -5,6 +5,8 @@
   import { amountField, parseAmount } from '../../lib/format'
   import { i18n, LANGS, t } from '../../lib/i18n.svelte'
   import { INCOME } from '../../lib/types'
+  import AccountsEditor from '../../lib/components/AccountsEditor.svelte'
+  import { rowOf, summarize } from '../../lib/accounts'
   import Version from './Version.svelte'
   import Report from './Report.svelte'
   import Safety from './Safety.svelte'
@@ -13,6 +15,13 @@
   const s = app.data!.settings
 
   let balance = $state(amountField(s.initial_balance))
+  // an account missing from the initial values was added later: excluded from the starting balance
+  let rows = $state((s.accounts ?? []).map((a) => {
+    const v = s.initial_accounts?.find((x) => x.id === a.id)
+    return rowOf(a, v ? amountField(v.amount) : '', !v)
+  }))
+  const sum = $derived(summarize(rows))
+  const split = $derived(rows.some((r) => !r.excluded))
   let balanceDate = $state(s.initial_balance_date.slice(0, 10))
   let balanceTime = $state(s.initial_balance_date.slice(11, 16) || '00:00')
   let payDay = $state(s.pay_day)
@@ -23,18 +32,21 @@
   let busy = $state(false)
 
   const incomes = $derived(d.categories.filter((c) => c.type === INCOME))
-  const vBalance = $derived(parseAmount(balance))
+  const vBalance = $derived(split ? (sum.valid ? sum.total : NaN) : parseAmount(balance))
   const vGoal = $derived(goal.trim() ? parseAmount(goal) : 0)
   const vThreshold = $derived(threshold.trim() ? parseAmount(threshold) : 0)
-  const valid = $derived(Number.isFinite(vBalance) && vGoal >= 0 && vThreshold >= 0 && payDay >= 0 && payDay <= 31 && /^\d{4}-\d{2}-\d{2}$/.test(balanceDate))
+  const valid = $derived(Number.isFinite(vBalance) && vGoal >= 0 && vThreshold >= 0 && payDay >= 0 && payDay <= 31 && /^\d{4}-\d{2}-\d{2}$/.test(balanceDate) && (!rows.length || sum.valid))
 
   async function save() {
     busy = true
-    await run(() => saveSettings(settingsIn(app.data!.settings, {
+    const res = await run(() => saveSettings(settingsIn(app.data!.settings, {
       initial_balance: vBalance, initial_balance_date: `${balanceDate}T${balanceTime || '00:00'}`, pay_day: Math.round(payDay),
       salary_category: salaryCat, savings_goal: vGoal, extraordinary_threshold: vThreshold,
       review_reminder_days: Math.max(0, Math.round(reminder)),
+      accounts: rows.map((r) => ({ id: r.id, name: r.name.trim(), kind: r.kind })), initial_accounts: sum.values,
     })), () => t('gen.saved'))
+    // saved: the new lines are accounts now
+    if (res.ok) rows.forEach((r) => { r.isNew = false; r.auto = false })
     busy = false
   }
 </script>
@@ -57,13 +69,16 @@
   <fieldset>
     <legend class="mb-2 text-sm font-medium">{t('gen.starting_balance')}</legend>
     <div class="grid grid-cols-3 gap-3">
-      <label><span class="label">{t('gen.account_balance')}</span>
-        <div class="relative"><input class="field num pr-7" bind:value={balance} inputmode="decimal" />
-          <span class="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">€</span></div></label>
+      {#if !split}
+        <label><span class="label">{t('gen.account_balance')}</span>
+          <div class="relative"><input class="field num pr-7" bind:value={balance} inputmode="decimal" />
+            <span class="absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted">€</span></div></label>
+      {/if}
       <label><span class="label">{t('gen.on_day')}</span><input type="date" class="field" bind:value={balanceDate} /></label>
       <label><span class="label">{t('gen.at_time')}</span><input type="time" class="field" bind:value={balanceTime} /></label>
     </div>
     <p class="hint">{t('gen.balance_hint')}</p>
+    <div class="mt-3"><AccountsEditor bind:rows {sum} manage /></div>
   </fieldset>
 
   <fieldset>

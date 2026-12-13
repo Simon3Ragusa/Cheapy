@@ -42,12 +42,12 @@ export function ConfigureShortcut(arg1) {
   return window['go']['main']['App']['ConfigureShortcut'](arg1);
 }
 
-export function ConfirmExport(arg1) {
-  return window['go']['main']['App']['ConfirmExport'](arg1);
+export function ConfirmExport(arg1, arg2) {
+  return window['go']['main']['App']['ConfirmExport'](arg1, arg2);
 }
 
-export function CreateCheckpoint(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['CreateCheckpoint'](arg1, arg2, arg3, arg4);
+export function CreateCheckpoint(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['CreateCheckpoint'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function Data() {
