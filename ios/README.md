@@ -7,8 +7,10 @@ Il template [Cheapy.cherri](Cheapy.cherri) è generico: niente dati personali, n
 Compila con [Cherri](https://cherrilang.org/) v2.4.0 dalla radice del progetto. Il file non firmato si può generare anche su Windows.
 
 ```sh
-cherri ios/Cheapy.cherri --skip-sign --derive-uuids
+cherri ios/Cheapy.cherri --skip-sign
 ```
+
+Gli identificatori dei blocchi condizionali devono essere distinti. Con Cherri v2.4.0, l’opzione `--derive-uuids` può assegnare lo stesso identificatore a blocchi diversi.
 
 Firma una volta il template generico, con le risposte vuote: su macOS con `shortcuts sign --mode anyone`, oppure con HubSign. Salva il risultato come `ios/Cheapy.shortcut`. Il file firmato inizia con `AEA1`. `release.yml` lo allega a ogni release e si ferma se manca o non è firmato. Va rifirmato solo quando cambia il `.cherri`. `TestShortcutTemplate` controlla che il template non contenga token.
 
