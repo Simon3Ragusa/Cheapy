@@ -22,15 +22,22 @@ dati restano solo sul tuo computer.
 
 ## Installazione
 
-Un comando, una volta sola. Dopo, l'app si aggiorna da sola: quando esce una versione nuova te lo propone.
+Scarica l'installer dal link per il tuo computer, aprilo con un doppio clic e segui i passaggi. Al primo avvio, Cheapy ti guida nella configurazione.
 
-**Mac**: apri il Terminale (⌘ spazio, «Terminale») e incolla:
+- [Scarica Cheapy per Windows](https://github.com/Simon3Ragusa/Cheapy/releases/latest/download/Cheapy-Setup.exe). Dopo l'installazione trovi Cheapy nel menu Start.
+- [Scarica Cheapy per Mac](https://github.com/Simon3Ragusa/Cheapy/releases/latest/download/Cheapy-mac.pkg). Dopo l'installazione trovi Cheapy in Applicazioni.
+
+Gli installer sono distribuiti senza certificati di firma a pagamento. Il sistema può mostrare un avviso al primo avvio dell'installer. Su Mac, dopo aver provato ad aprire il pacchetto ufficiale, puoi autorizzarlo da **Impostazioni di Sistema → Privacy e Sicurezza → Apri comunque**. [Guida Apple](https://support.apple.com/it-it/102445)
+
+### Installazione da riga di comando
+
+**Mac**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.sh | bash
 ```
 
-**Windows**: apri PowerShell (tasto Windows, «PowerShell») e incolla:
+**Windows**
 
 ```powershell
 irm https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.ps1 | iex
@@ -40,13 +47,10 @@ Al primo avvio una configurazione guidata ti chiede lingua, saldo, giorno dello 
 Lo stesso comando serve anche per reinstallare o riparare l'app: i dati non vengono toccati.
 
 > **Usi la versione browser?** Non viene più pubblicata. Chiudila (la finestra nera o quella del Terminale),
-> poi esegui il comando qui sopra per il tuo computer. L'app usa la stessa cartella dei dati, quindi ritrovi
+> poi installa Cheapy per il tuo computer. L'app usa la stessa cartella dei dati, quindi ritrovi
 > tutto com'era: niente viene spostato o cancellato in automatico e la vecchia versione browser resta dov'è.
 
-> L'app non è firmata con un certificato Apple o Microsoft (costano). Per questo si installa con il comando
-> e non scaricando il file dal browser: così il sistema non la blocca. Il comando scarica sempre dalle
-> [release](https://github.com/Simon3Ragusa/Cheapy/releases) di questo repository e ne controlla
-> l'impronta SHA-256.
+Gli script scaricano l'app dalle [release di Cheapy](https://github.com/Simon3Ragusa/Cheapy/releases) e ne verificano l'impronta SHA-256.
 
 ## Cosa fa
 

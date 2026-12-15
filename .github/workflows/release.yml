@@ -24,6 +24,7 @@ jobs:
         with: { node-version: 24 }
       - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
       - run: go test ./app/... ./chat/... ./core/...   # the main package needs the built frontend
+      - run: choco install nsis --yes --no-progress
       - name: Build
         env:
           REPORT_BOT: "${{ vars.REPORT_BOT || secrets.REPORT_BOT }}"   # public bot username only (see reports.yml)
@@ -35,9 +36,20 @@ jobs:
           V="${GITHUB_REF_NAME#v}"
           node -e 'const fs = require("node:fs"); const file = "wails.json"; const config = JSON.parse(fs.readFileSync(file, "utf8")); config.info.productVersion = process.argv[1]; fs.writeFileSync(file, JSON.stringify(config));' "${V%%-*}"
           FLAGS="-s -w -X Cheapy/app.Version=$V -X Cheapy/app.ReportBot=$REPORT_BOT"
-          wails build -clean -trimpath -ldflags "$FLAGS"
+          export PATH="/c/Program Files (x86)/NSIS:$PATH"
+          wails build -clean -trimpath -nsis -installscope user -ldflags "$FLAGS"
           mkdir -p ../out
           cp build/bin/Cheapy.exe ../out/Cheapy-windows.exe
+          cp build/bin/Cheapy-amd64-installer.exe ../out/Cheapy-Setup.exe
+      - name: Verify the Windows installer
+        shell: pwsh
+        run: |
+          $setup = Start-Process -FilePath ../out/Cheapy-Setup.exe -ArgumentList /S -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exit code: $($setup.ExitCode)" }
+          $installed = Join-Path $env:LOCALAPPDATA 'Programs/Cheapy/Cheapy.exe'
+          if ((Get-FileHash $installed).Hash -ne (Get-FileHash ../out/Cheapy-windows.exe).Hash) {
+            throw 'The installed app differs from the release executable'
+          }
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: out/*, if-no-files-found: error }
 
@@ -67,6 +79,11 @@ jobs:
           codesign --force --deep --sign - build/bin/Cheapy.app
           mkdir -p ../out
           ditto -c -k --keepParent build/bin/Cheapy.app ../out/Cheapy-mac.zip
+          productbuild --component build/bin/Cheapy.app /Applications ../out/Cheapy-mac.pkg
+      - name: Verify the macOS installer
+        run: |
+          sudo installer -allowUntrusted -pkg ../out/Cheapy-mac.pkg -target /
+          cmp build/bin/Cheapy.app/Contents/MacOS/Cheapy /Applications/Cheapy.app/Contents/MacOS/Cheapy
       - uses: actions/upload-artifact@v7
         with: { name: mac, path: out/*, if-no-files-found: error }
 

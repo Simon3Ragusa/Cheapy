@@ -21,15 +21,22 @@ only on your computer.
 
 ## Install
 
-One command, once. After that the app updates itself: when a new version comes out it offers it to you.
+Download the installer for your computer, double-click it, and follow the prompts. Cheapy will guide you through setup when you first open it.
 
-**Mac**: open the Terminal (⌘ space, "Terminal") and paste:
+- [Download Cheapy for Windows](https://github.com/Simon3Ragusa/Cheapy/releases/latest/download/Cheapy-Setup.exe). After installation, find Cheapy in the Start menu.
+- [Download Cheapy for Mac](https://github.com/Simon3Ragusa/Cheapy/releases/latest/download/Cheapy-mac.pkg). After installation, find Cheapy in Applications.
+
+The installers are distributed without paid signing certificates. Your system may show a warning when you first open the installer. On Mac, after attempting to open the official package, you can approve it in **System Settings → Privacy & Security → Open Anyway**. [Apple Support](https://support.apple.com/en-us/102445)
+
+### Command-line installation
+
+**Mac**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.sh | bash
 ```
 
-**Windows**: open PowerShell (Windows key, "PowerShell") and paste:
+**Windows**
 
 ```powershell
 irm https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.ps1 | iex
@@ -39,13 +46,10 @@ At the first start a guided setup asks for the language, balance, pay day, categ
 The same command also reinstalls or repairs the app: the data is not touched.
 
 > **Using the browser version?** It is no longer published. Close it (the black window or the Terminal window),
-> then run the command above for your computer. The app uses the same data folder, so you find everything
+> then install Cheapy for your computer. The app uses the same data folder, so you find everything
 > as you left it: nothing is moved or deleted automatically, and the old browser version stays where it is.
 
-> The app is not signed with an Apple or Microsoft certificate (they cost money). That is why it is installed
-> with a command instead of downloading the file from the browser: this way the system does not block it.
-> The command always downloads from the [releases](https://github.com/Simon3Ragusa/Cheapy/releases)
-> of this repository and checks their SHA-256 fingerprint.
+The scripts download the app from [Cheapy releases](https://github.com/Simon3Ragusa/Cheapy/releases) and verify its SHA-256 digest.
 
 ## What it does
 
