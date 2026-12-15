@@ -1,5 +1,12 @@
 // Texts shared by the whole interface: [Italian, English].
 export const common = {
+  'guide.tour': ['Tour di Cheapy', 'Cheapy tour'],
+  'guide.news': ['Cosa c’è di nuovo', 'What’s new'],
+  'guide.help': ['Problemi?', 'Troubleshooting'],
+  'guide.saved_keys': ['Credenziali salvate. Ora collega il tuo account.', 'Credentials saved. Now connect your account.'],
+  'guide.test_link_copied': ['Link di prova copiato', 'Test link copied'],
+  'guide.test_confirm': ['Ho ricevuto il messaggio di prova nella chat', 'I received the test message in the chat'],
+  'guide.test_confirmed': ['Prova confermata', 'Test confirmed'],
   'api.not_responding': ['Cheapy non risponde: hai chiuso la finestra del Terminale? Riaprila dal collegamento sul desktop.',
     'Cheapy is not responding: did you close the Terminal window? Open it again from the shortcut on the desktop.'],
   'api.preview_only': ['Disponibile solo nell’app: qui stai guardando l’anteprima con i dati finti.',

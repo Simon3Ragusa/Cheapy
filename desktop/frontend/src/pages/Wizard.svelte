@@ -6,6 +6,7 @@
   import { app, changeLanguage, notify, reload, ui } from '../lib/state.svelte'
   import { nowISO, euro, parseAmount, decimalSep } from '../lib/format'
   import { i18n, LANGS, t, type Lang } from '../lib/i18n.svelte'
+  import WizardHelp from '../lib/components/WizardHelp.svelte'
   import TelegramConnect from '../lib/components/TelegramConnect.svelte'
   import AccountsEditor from '../lib/components/AccountsEditor.svelte'
   import { summarize, type AccountRow } from '../lib/accounts'
@@ -100,7 +101,8 @@
     busy = false
   }
 
-  const finish = () => { ui.firstRun = false }
+  const setupHelp = ['welcome', 'balance', 'salary', 'categories', 'fixed', 'budget'] as const
+  const finish = () => { ui.firstRun = false; ui.dialog = { kind: 'tour' } }
   const next = () => (step === SAVE ? complete() : step++)
   // optional steps: "Skip" until done; the money setup is already saved, so no way back to it
   const skipLabel = $derived((step === TELEGRAM && !tg?.has_chat) || (step === IPHONE && !iphoneReady))
@@ -246,6 +248,8 @@
         </div>
       {/key}
 
+      {#if setupHelp[step]}<WizardHelp topic={setupHelp[step]} />{/if}
+      {#if step === IPHONE && !tg?.connected}<WizardHelp topic="chat" />{/if}
       <div class="mt-8 flex items-center justify-between">
         {#if step === STEPS - 1}
           <span></span>

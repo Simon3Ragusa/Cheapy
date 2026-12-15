@@ -7,6 +7,7 @@
   import { INCOME } from '../../lib/types'
   import AccountsEditor from '../../lib/components/AccountsEditor.svelte'
   import { rowOf, summarize } from '../../lib/accounts'
+  import { highlightsFor } from '../../lib/guide'
   import Version from './Version.svelte'
   import Report from './Report.svelte'
   import Safety from './Safety.svelte'
@@ -126,6 +127,12 @@
 
   <div class="flex justify-end border-t border-line pt-4">
     <button class="btn btn-primary" disabled={!valid || busy} onclick={save}>{t('common.save')}</button>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <button class="btn btn-small" onclick={() => (ui.dialog = { kind: 'tour' })}>{t('guide.tour')}</button>
+    {#if highlightsFor(app.version)}
+      <button class="btn btn-small" onclick={() => (ui.dialog = { kind: 'whats-new' })}>{t('guide.news')}</button>
+    {/if}
   </div>
   <Version />
   <Safety />

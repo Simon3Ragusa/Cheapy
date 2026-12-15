@@ -21,6 +21,14 @@
   import UpdateDialog from './dialogs/UpdateDialog.svelte'
   import AccountDialog from './dialogs/AccountDialog.svelte'
 
+  import GuideDialog from './dialogs/GuideDialog.svelte'
+  import { highlightsFor } from './lib/guide'
+
+  function closeNews() {
+    localStorage.setItem('cheapy.whats-new.' + app.version, 'seen')
+    ui.dialog = null
+  }
+
   let ready = $state(false)
   let bank = $state(false)
 
@@ -45,6 +53,12 @@
     const p = new URLSearchParams(location.search)   // ?page=..&month=..&theme=dark&lang=en (for the previews)
     await reload(p.get('month') ?? undefined)
     ui.firstRun = inf?.first_run ?? false   // after the data: the first setup starts from the default categories
+    app.version = inf?.version ?? ''
+    if (inApp() && inf && app.data && highlightsFor(app.version)) {
+      const key = 'cheapy.whats-new.' + app.version
+      if (inf.first_run) localStorage.setItem(key, 'seen')
+      else if (!localStorage.getItem(key)) ui.dialog = { kind: 'whats-new' }
+    }
     bank = inf?.bank ?? false
     if (p.get('page')) ui.page = p.get('page') as Page
     if (p.get('theme')) { ui.dark = p.get('theme') === 'dark'; applyTheme() }
@@ -96,6 +110,8 @@
     {:else if ui.dialog.kind === 'budget'}<BudgetDialog />
     {:else if ui.dialog.kind === 'bank'}<BankDialog />
     {:else if ui.dialog.kind === 'update'}<UpdateDialog />
+    {:else if ui.dialog.kind === 'tour'}<GuideDialog kind="tour" version={app.version} onclose={() => (ui.dialog = null)} />
+    {:else if ui.dialog.kind === 'whats-new'}<GuideDialog kind="whats-new" version={app.version} onclose={closeNews} />
     {:else if ui.dialog.kind === 'account'}<AccountDialog id={ui.dialog.id} />{/if}
   {/key}
 {/if}

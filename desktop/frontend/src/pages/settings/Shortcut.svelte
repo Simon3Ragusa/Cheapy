@@ -4,7 +4,7 @@
   import { onMount } from 'svelte'
   import { Check, Copy, LoaderCircle, Monitor, Send, ShieldAlert, Smartphone, Unlink } from '@lucide/svelte'
   import { openLink, mode, shortcut, configureShortcut, disconnectShortcut, iPhoneProfile, sendShortcutCode, type Shortcut } from '../../lib/api'
-  import { notify } from '../../lib/state.svelte'
+  import WizardHelp from '../../lib/components/WizardHelp.svelte'
   import { t, type Key } from '../../lib/i18n.svelte'
   import { ClipboardSetText } from '../../../wailsjs/runtime/runtime'
 
@@ -21,14 +21,19 @@
   let error = $state('')
   let warnings = $state<string[]>([])
   let testName = $state('Cheapy')
+  let confirmedName = $state('')
+  let confirmation = $state('')
+  const testConfirmed = $derived(!!confirmedName && confirmedName === testName.trim())
+  const setupTopics = ['bot', 'add', 'send', 'download', 'install', 'test', 'widget'] as const
+  const updateTopics = ['send', 'download', 'install', 'test', 'widget'] as const
 
   // update of an existing shortcut: the step reached, kept so "Later" resumes there (null = not updating)
-  const UPDATE_KEY = 'comando_aggiornamento'
+  const UPDATE_KEY = 'cheapy.iphone-update'
   const saved = localStorage.getItem(UPDATE_KEY)
   let update = $state<number | null>(saved === null ? null : Math.min(Math.max(+saved || 0, 0), 4))
   let updateOpen = $state(false)
-  const goUpdate = (n: number) => { update = n; updateOpen = true; localStorage.setItem(UPDATE_KEY, String(n)) }
-  const endUpdate = () => { update = null; updateOpen = false; localStorage.removeItem(UPDATE_KEY) }
+  const goUpdate = (n: number) => { confirmation = ''; update = n; updateOpen = true; localStorage.setItem(UPDATE_KEY, String(n)) }
+  const endUpdate = () => { confirmedName = ''; update = null; updateOpen = false; localStorage.removeItem(UPDATE_KEY) }
   const finishUpdate = () => { endUpdate(); onFinish?.() }
   const updateSteps: [boolean, Key, Key][] = [ // on the iPhone?, title, how
     [false, 'sc.up1_title', 'sc.up1_how'], [true, 'sc.up2_title', 'sc.up2_how'], [true, 'sc.up3_title', 'sc.up3_how'],
@@ -40,7 +45,7 @@
       sc = await shortcut()
       if (sc.configured) {
         setupStep = 3
-        if (onFinish && usableChat) goUpdate(update ?? 0)
+        if (onFinish && usableChat) goUpdate(sc?.stale ? 0 : (update ?? 0))
       }
     } catch (e) { error = (e as Error).message }
   })
@@ -48,7 +53,7 @@
   async function action(f: () => Promise<void>) {
     if (busy) return
     busy = true
-    error = ''
+    error = ''; confirmation = ''
     try { await f() } catch (e) { error = (e as Error).message }
     busy = false
   }
@@ -56,32 +61,32 @@
     sc = await configureShortcut(username)
     username = ''; changeBot = false
     setupStep = 3
-    notify(t('sc.bot_added', sc.bot, chat))
+    confirmation = t('sc.bot_added', sc.bot, chat)
   })
   const sendCode = () => action(async () => {
     warnings = (await sendShortcutCode()).warnings ?? []
     sc = await shortcut()
-    notify(t('sc.code_sent'))
+    confirmation = t('sc.code_sent')
   })
   const copyCode = () => action(async () => {
     const p = await iPhoneProfile()
     warnings = p.warnings ?? []
     if (!await ClipboardSetText(p.code)) throw new Error(t('sc.copy_error'))
     sc = await shortcut()
-    notify(t('sc.code_copied'))
+    confirmation = t('sc.code_copied')
   })
   const copyDownload = () => action(async () => {
     if (!await ClipboardSetText(sc!.download)) throw new Error(t('sc.copy_error'))
-    notify(t('sc.download_copied'))
+    confirmation = t('sc.download_copied')
   })
   const copyTestLink = () => action(async () => {
     const name = encodeURIComponent(testName.trim())
     if (!await ClipboardSetText(`shortcuts://run-shortcut?name=${name}&input=text&text=cheapy.test`)) {
       throw new Error(t('sc.copy_error'))
     }
-    notify(t('sc.download_copied'))
+    confirmation = t('guide.test_link_copied')
   })
-  const forget = () => action(async () => { await disconnectShortcut(); sc = await shortcut(); setupStep = 1; setupFinished = false })
+  const forget = () => action(async () => { await disconnectShortcut(); sc = await shortcut(); setupStep = 1; setupFinished = false; endUpdate() })
 </script>
 
 {#snippet downloadStep()}
@@ -103,6 +108,20 @@
     </button>
   </div>
   <p class="mt-1 text-xs text-muted">{t('sc.test_link_how')}</p>
+  <label class="mt-3 flex items-center gap-2 text-[13px] text-fg-2">
+    <input type="checkbox" class="accent-[var(--accent)]" checked={testConfirmed} disabled={!testName.trim()}
+      onchange={(e) => (confirmedName = e.currentTarget.checked ? testName.trim() : '')} />
+    {t('guide.test_confirm')}
+  </label>
+{/snippet}
+
+{#snippet progress(current: number, total: number)}
+  <p class="mt-3 text-xs font-medium text-muted">{t('sc.step_progress', current, total)}</p>
+  <div class="mt-2 flex gap-1.5" aria-hidden="true">
+    {#each Array.from({ length: total }, (_, i) => i + 1) as n}
+      <span class="h-1 flex-1 rounded-full {n <= current ? 'bg-accent' : 'bg-line'}"></span>
+    {/each}
+  </div>
 {/snippet}
 
 {#snippet where(phone: boolean, label: Key)}
@@ -142,7 +161,7 @@
         <button type="button" class="btn btn-text btn-small mt-1" disabled={busy}
           onclick={() => { updateOpen = false; setupStep = 2; changeBot = true }}>{t('sc.change_bot')}</button>
       {/if}
-      <p class="mt-3 text-xs font-medium text-muted">{t('sc.step_progress', step + 1, updateSteps.length)}</p>
+      {@render progress(step + 1, updateSteps.length)}
       <ol class="mt-3 space-y-3">
         {#each updateSteps as [phone, title, how], i}
           {#if i === step}<li>
@@ -174,10 +193,12 @@
           </li>{/if}
         {/each}
       </ol>
+      <WizardHelp topic={updateTopics[step]} />
+      {#if step === 4}<p class="mt-3 text-sm text-pos" role="status">{t('guide.test_confirmed')}</p>{/if}
       <div class="mt-3 flex flex-wrap gap-2">
         {#if step > 0}<button class="btn btn-small" disabled={busy} onclick={() => goUpdate(step - 1)}>{t('sc.up_back')}</button>{/if}
         {#if step < updateSteps.length - 1}
-          <button class="btn btn-primary btn-small" disabled={busy} onclick={() => goUpdate(step + 1)}>{t('sc.up_next')}</button>
+          <button class="btn btn-primary btn-small" disabled={busy || (step === 0 && (!sc.sent || sc.stale)) || (step === 3 && !testConfirmed)} onclick={() => goUpdate(step + 1)}>{t('sc.up_next')}</button>
         {:else}
           <button class="btn btn-primary btn-small" disabled={busy} onclick={finishUpdate}>{t('sc.up_done')}</button>
         {/if}
@@ -191,10 +212,10 @@
       <!-- this computer knows only the code it saved, never which copy is installed on the iPhone -->
       <div class="mt-4 rounded-lg px-3 py-2 text-[13px] {sc.sent && (sc.outdated || sc.stale) ? 'bg-warn-soft text-warn' : 'bg-surface-2 text-fg-2'}">
         <p>{t(!sc.sent ? 'sc.up_none' : sc.outdated ? 'sc.up_outdated' : sc.stale ? 'sc.stale' : 'sc.up_unknown')}</p>
-        <button class="btn btn-small mt-2" disabled={busy} onclick={() => goUpdate(update ?? 0)}>{t(update === null ? 'sc.up_title' : 'sc.up_resume')}</button>
+        <button class="btn btn-small mt-2" disabled={busy} onclick={() => goUpdate(sc?.stale ? 0 : (update ?? 0))}>{t(update === null ? 'sc.up_title' : 'sc.up_resume')}</button>
       </div>
     {/if}
-    <p class="mt-4 text-xs font-medium text-muted">{t('sc.step_progress', setupStep, 7)}</p>
+    {@render progress(setupStep, 7)}
     <ol class="mt-2">
       <!-- 1. the bot, created by the user with BotFather (an older version may have saved one already) -->
       <li hidden={setupStep !== 1}>
@@ -276,12 +297,14 @@
         </li>
       {/if}
     </ol>
+    <WizardHelp topic={setupTopics[setupStep - 1]} />
+    {#if setupStep === 7}<p class="mt-3 text-sm text-pos" role="status">{t('guide.test_confirmed')}</p>{/if}
     <div class="mt-4 flex flex-wrap gap-2">
       {#if setupStep > 1}
-        <button type="button" class="btn btn-small" disabled={busy} onclick={() => (setupStep -= 1)}>{t('sc.up_back')}</button>
+        <button type="button" class="btn btn-small" disabled={busy} onclick={() => { confirmation = ''; setupStep-- }}>{t('sc.up_back')}</button>
       {/if}
       {#if setupStep < 7}
-        <button type="button" class="btn btn-primary btn-small" disabled={busy || (setupStep >= 2 && (!sc.configured || changeBot)) || (setupStep === 3 && (!sc.sent || sc.stale))} onclick={() => (setupStep += 1)}>{t('sc.up_next')}</button>
+        <button type="button" class="btn btn-primary btn-small" disabled={busy || (setupStep >= 2 && (!sc.configured || changeBot)) || (setupStep === 3 && (!sc.sent || sc.stale)) || (setupStep === 6 && !testConfirmed)} onclick={() => { confirmation = ''; setupStep++ }}>{t('sc.up_next')}</button>
       {:else}
         <button type="button" class="btn btn-primary btn-small" disabled={setupFinished} onclick={() => { setupFinished = true; onFinish?.() }}>{t('sc.up_done')}</button>
       {/if}
@@ -291,4 +314,5 @@
     <p class="mt-4 text-xs text-muted">{t('sc.rotate')}
       <button class="text-accent hover:underline" onclick={() => openLink(sc!.guide)}>{t('sc.guide')}</button></p>
   {/if}
+  {#if confirmation}<p class="mt-3 rounded-lg bg-pos-soft px-3 py-2 text-[13px] text-pos" role="status">{confirmation}</p>{/if}
 </div>

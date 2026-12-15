@@ -13,6 +13,8 @@ export type Dialog =
   | { kind: 'budget' }
   | { kind: 'bank' }
   | { kind: 'update' }
+  | { kind: 'tour' }
+  | { kind: 'whats-new' }
   | { kind: 'account'; id: string }
 
 export type ThemePreference = 'sistema' | 'chiaro' | 'scuro'
@@ -31,6 +33,7 @@ export const ui = $state({
 })
 
 export const app = $state({
+  version: '',
   data: null as Data | null,
   error: '',
   automations: null as AutomationsResult | null,

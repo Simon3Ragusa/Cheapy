@@ -7,6 +7,7 @@
     listen, mode, openLink, telegramSignIn, telegramChats, telegramLogOut, telegramSendCode,
     telegramPassword, telegramChooseChat, telegramCreateChannel, telegramQR, telegramQRCancel, telegramSaveCredentials, telegramStatus, type TelegramChat, type TelegramStatus,
   } from '../api'
+  import WizardHelp from './WizardHelp.svelte'
   import { notify } from '../state.svelte'
   import { i18n, t, type Key } from '../i18n.svelte'
 
@@ -20,6 +21,9 @@
   let apiID = $state('')
   let apiHash = $state('')
   let editCredentials = $state(false)
+  let savedCredentials = $state(false)
+  const topic = $derived(!status?.configured || editCredentials ? 'keys' : status.connected ? (onFinish && !chatStep ? 'account' : 'chat') : step)
+  const progress = $derived(topic === 'keys' ? 1 : status?.connected && (!onFinish || chatStep) ? 3 : 2)
   let qr = $state('')
   let qrError = $state('')
   let attempt = 0 // answers of a replaced or abandoned QR login are ignored
@@ -81,7 +85,7 @@
     stopQR()
     await action(async () => {
       await telegramSaveCredentials(apiID, apiHash)
-      apiID = ''; apiHash = ''; editCredentials = false
+      apiID = ''; apiHash = ''; editCredentials = false; savedCredentials = true
       step = 'qr'
       await refresh()
     })
@@ -117,13 +121,19 @@
   const chatTypes: Record<TelegramChat['type'], Key> = { user: 'tg.type_user', saved: 'tg.type_saved', group: 'tg.type_group', channel: 'tg.type_channel' }
 </script>
 
-{#if onFinish && status?.configured}
-  <p class="text-xs font-medium text-muted">{t('sc.step_progress', chatStep ? 2 : 1, 2)}</p>
+{#if status && qrAvailable}
+  <p class="text-xs font-medium text-muted">{t('sc.step_progress', progress, 3)}</p>
+  <div class="mt-2 flex gap-1.5" aria-hidden="true">
+    {#each [1, 2, 3] as n}<span class="h-1 flex-1 rounded-full {n <= progress ? 'bg-accent' : 'bg-line'}"></span>{/each}
+  </div>
 {/if}
 
 {#if !status}
   <div class="mt-8 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={16} class="spin" /> {t('tg.checking')}</div>
 {:else}
+  {#if savedCredentials && !editCredentials && !status.connected}
+    <p class="mt-3 rounded-lg bg-pos-soft px-3 py-2 text-sm text-pos" role="status">{t('guide.saved_keys')}</p>
+  {/if}
   {#if status.error && (status.configured || !qrAvailable)}
     <p class="mt-4 rounded-xl bg-neg-soft px-3.5 py-2.5 text-[13px] text-neg">{status.error}</p>
   {/if}
@@ -263,4 +273,5 @@
       </div>
     {/if}
   {/if}
+  {#if qrAvailable}<WizardHelp {topic} />{/if}
 {/if}
