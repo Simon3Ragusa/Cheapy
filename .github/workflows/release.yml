@@ -87,6 +87,8 @@ jobs:
             echo "::error::$f is missing or not signed (see ios/README.md)"; exit 1
           fi
           cp "$f" out/
+      - name: Package assets for older in-app updaters
+        run: python3 .github/scripts/legacy_update_assets.py out
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
