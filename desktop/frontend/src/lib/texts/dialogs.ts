@@ -130,6 +130,8 @@ export const dialogs = {
     'A transaction saved by an earlier version has the same message number, but it may come from another chat. If it is the same, link it; if not, import it; otherwise it stays here.'],
   'ex.present_hint': ['Messaggi già negli estratti: non verranno salvati di nuovo.', 'Messages already in the statements: they will not be saved again.'],
   'ex.all_months': ['Tutti i mesi', 'All months'],
+  'ex.auto_link': ['Prepara collegamenti ({0})', 'Prepare links ({0})'],
+  'ex.auto_link_hint': ['Corrispondenze univoche nel mese e nei filtri scelti. Controlla l’anteprima prima di confermare.', 'Unique matches in the selected month and filters. Review the preview before confirming.'],
   'ex.all_categories': ['Tutte le categorie', 'All categories'],
   'ex.amount_filter': ['Importo', 'Amount'],
   // ---- bank

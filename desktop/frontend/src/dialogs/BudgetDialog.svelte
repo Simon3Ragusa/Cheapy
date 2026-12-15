@@ -54,7 +54,7 @@
     <label>
       <span class="label">{t('bd.total')}</span>
       <div class="relative w-56">
-        <input class="field num pr-8 text-lg font-semibold" bind:value={total} placeholder={t('wz.none')} inputmode="decimal" />
+        <input class="field num pr-8! text-lg font-semibold" bind:value={total} placeholder={t('wz.none')} inputmode="decimal" />
         <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span>
       </div>
       {#if averages[TOTAL_EXPENSES]}<p class="hint">{tn('bd.average_total', nMonths, euro(averages[TOTAL_EXPENSES]))}</p>{/if}
@@ -74,7 +74,7 @@
               {#if averages[c.name]}<div class="num text-[11px] text-muted">{t('an.average_of', euro(averages[c.name]))}</div>{/if}
             </div>
             <div class="relative w-32">
-              <input class="field num py-1.5 pr-7 text-right" bind:value={lines[c.name]} placeholder="—" inputmode="decimal" />
+              <input class="field num py-1.5 pr-7! text-right" bind:value={lines[c.name]} placeholder="—" inputmode="decimal" />
               <span class="absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-muted">€</span>
             </div>
           </div>

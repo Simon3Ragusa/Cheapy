@@ -739,6 +739,7 @@ type PreviewJSON struct {
 	AlreadyPresent int                    `json:"already_present"`
 	FixedCosts     []core.TransactionJSON `json:"fixed_costs"`
 	Anomalies      int                    `json:"anomalies"`
+	LinkedRefs     []string               `json:"linked_refs"`
 }
 
 func messagesJSON(ps []core.ParsedMessage) []MessageJSON {
@@ -779,7 +780,7 @@ func (a *App) PrepareExport(fromStart bool) (*PreviewJSON, error) {
 		fixed = append(fixed, txJSON(m))
 	}
 	return &PreviewJSON{pv.FromStart, messagesJSON(pv.Valid), messagesJSON(pv.ToMap), messagesJSON(pv.Invalid),
-		messagesJSON(pv.Ambiguous), messagesJSON(pv.Present), pv.AlreadyPresent, fixed, pv.Anomalies()}, nil
+		messagesJSON(pv.Ambiguous), messagesJSON(pv.Present), pv.AlreadyPresent, fixed, pv.Anomalies(), pv.LinkedRefs}, nil
 }
 
 type ExportResultJSON struct {

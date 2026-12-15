@@ -47,28 +47,21 @@ if !choices {
 }
 
 // Exactly one distinct token in the pasted reply (a token has a letter after the colon: a time like 10:15 is not one).
-const found = matchText("(?<![A-Za-z0-9_:-])[0-9]+:[A-Za-z0-9_-]*[A-Za-z_-][A-Za-z0-9_-]*(?![A-Za-z0-9_-])", reply)
-@token = ""
-@ambiguous = 0
-for candidate in found {
-    if !@token {
-        @token = @candidate
-    } else {
-        if @candidate != @token {
-            @ambiguous = 1
-        }
-    }
-}
-if !@token {
+const found = matchText('(?<![A-Za-z0-9_:-])[0-9]{5,12}:[A-Za-z0-9_-]{30,50}(?![A-Za-z0-9_-])', reply)
+if !found {
     alert("Nella risposta di BotFather non c’è un token. Reinstalla il comando e incolla tutto il messaggio di BotFather che contiene il token. / There is no token in the BotFather reply. Reinstall the shortcut and paste the whole BotFather message with the token.")
     stop()
 }
-if @ambiguous == 1 {
+const firstToken = getFirstItem(found)
+const token = text("{firstToken}")
+const remaining = replaceText("(?<![A-Za-z0-9_:-]){token}(?![A-Za-z0-9_-])", "", reply, true, true)
+const otherToken = matchText('(?<![A-Za-z0-9_:-])[0-9]{5,12}:[A-Za-z0-9_-]{30,50}(?![A-Za-z0-9_-])', remaining)
+if otherToken {
     alert("Hai incollato più token diversi. Reinstalla il comando e incolla una sola risposta di BotFather. / You pasted several different tokens. Reinstall the shortcut and paste a single BotFather reply.")
     stop()
 }
 // The number before ":" is the bot's id: the token must belong to the bot added to the chat.
-const sameBot = matchText("^{botIDText}:", @token)
+const sameBot = matchText("^{botIDText}:", token)
 if !sameBot {
     alert("Questo token è di un altro bot, non di @{botName}. Reinstalla il comando con la risposta di BotFather per @{botName}. / This token belongs to another bot, not @{botName}. Reinstall the shortcut with the BotFather reply for @{botName}.")
     stop()
@@ -138,7 +131,7 @@ if !isTest {
 }
 
 // Before sending: the token still works and is the expected bot's.
-const meResult = jsonRequest("https://api.telegram.org/bot{@token}/getMe", "POST", {"check": "1"})
+const meResult = jsonRequest("https://api.telegram.org/bot{token}/getMe", "POST", {"check": "1"})
 const me = getDictionary(meResult)
 const meOK = getValue(me, "ok")
 if meOK.number != 1 {
@@ -148,12 +141,13 @@ if meOK.number != 1 {
 const meResultFields = getValue(me, "result")
 const meBot = getDictionary(meResultFields)
 const meID = getValue(meBot, "id")
-if meID.number != botID.number {
+const sameConfirmedBot = matchText("^{botIDText}$", "{meID}")
+if !sameConfirmedBot {
     alert(@wrongBot)
     stop()
 }
 
-const result = jsonRequest("https://api.telegram.org/bot{@token}/sendMessage", "POST", {"chat_id": "{chatText}", "text": "{@message}"})
+const result = jsonRequest("https://api.telegram.org/bot{token}/sendMessage", "POST", {"chat_id": "{chatText}", "text": "{@message}"})
 const response = getDictionary(result)
 const accepted = getValue(response, "ok")
 if accepted.number != 1 {

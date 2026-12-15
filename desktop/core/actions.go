@@ -579,6 +579,7 @@ type ExportPreview struct {
 	Invalid        []ParsedMessage
 	Ambiguous      []ParsedMessage // a "TG-<id>" row of an older version has the same id: maybe this message, maybe another chat's
 	Present        []ParsedMessage // already imported or linked (Matches[0] is the row)
+	LinkedRefs     []string        // rows already linked, including from earlier exports
 	AlreadyPresent int
 	FixedCosts     []Transaction
 	Channel        int64 // the chat it was read from: ConfirmExport refuses it for any other chat
@@ -818,7 +819,7 @@ func (s *Service) PrepareExport(fromStart bool) (*ExportPreview, error) {
 	if err != nil {
 		return nil, err
 	}
-	pv := &ExportPreview{Bookmark: bm, Last: bm, FromStart: fromStart, Channel: chat}
+	pv := &ExportPreview{Bookmark: bm, Last: bm, FromStart: fromStart, Channel: chat, LinkedRefs: slices.Sorted(maps.Values(st.Links))}
 	for _, m := range raw {
 		if m.ID > pv.Last.MsgID {
 			pv.Last = Bookmark{MsgID: m.ID, MessageDate: ISOMinutes(m.Date)}

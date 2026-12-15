@@ -346,6 +346,7 @@ export namespace app {
 	    to_map: MessageJSON[];
 	    invalid: MessageJSON[];
 	    already_present: number;
+	    linked_refs: string[];
 	    fixed_costs: core.TransactionJSON[];
 	    anomalies: number;
 	
@@ -360,6 +361,7 @@ export namespace app {
 	        this.to_map = this.convertValues(source["to_map"], MessageJSON);
 	        this.invalid = this.convertValues(source["invalid"], MessageJSON);
 	        this.already_present = source["already_present"];
+	        this.linked_refs = source["linked_refs"];
 	        this.fixed_costs = this.convertValues(source["fixed_costs"], core.TransactionJSON);
 	        this.anomalies = source["anomalies"];
 	    }

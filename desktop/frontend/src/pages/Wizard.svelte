@@ -156,7 +156,7 @@
                 <label><span class="label">{t('wz.balance')}</span>
                   <div class="relative">
                     <!-- svelte-ignore a11y_autofocus -->
-                    <input class="field num pr-8 text-lg font-semibold" bind:value={balance} placeholder={zero} inputmode="decimal" autofocus />
+                    <input class="field num pr-8! text-lg font-semibold" bind:value={balance} placeholder={zero} inputmode="decimal" autofocus />
                     <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span></div></label>
               {/if}
               <label><span class="label">{t('wz.on_day')}</span><input type="date" class="field py-[9px]" bind:value={balanceDate} max={now.slice(0, 10)} /></label>
@@ -205,7 +205,7 @@
                   <select class="field w-36! py-1.5 text-[13px]" bind:value={f.category}>
                     {#each expenses as c (c.name)}<option value={c.name}>{c.name}</option>{/each}
                   </select>
-                  <div class="relative w-24"><input class="field num py-1.5 pr-6 text-right" bind:value={f.amount} placeholder={zero} inputmode="decimal" />
+                  <div class="relative w-24"><input class="field num py-1.5 pr-7! text-right" bind:value={f.amount} placeholder={zero} inputmode="decimal" />
                     <span class="absolute top-1/2 right-2 -translate-y-1/2 text-sm text-muted">€</span></div>
                   <label class="flex items-center gap-1 text-xs text-muted">{t('wz.on_the')} <input type="number" min="1" max="31" class="field num w-14! py-1.5 text-right" bind:value={f.day} /></label>
                   <button class="p-1 text-muted hover:text-neg" onclick={() => fixed.splice(i, 1)} aria-label={t('wz.remove')}><Trash2 size={15} /></button>
@@ -219,7 +219,7 @@
             <h2 class="text-xl font-semibold tracking-tight">{t('wz.budget')}</h2>
             <p class="mt-1 text-sm text-muted">{t('wz.budget_hint')}</p>
             <label class="mt-6 block"><span class="label">{t('wz.monthly_budget')}</span>
-              <div class="relative w-48"><input class="field num pr-8 text-lg font-semibold" bind:value={budget} placeholder={t('wz.none')} inputmode="decimal" />
+              <div class="relative w-48"><input class="field num pr-8! text-lg font-semibold" bind:value={budget} placeholder={t('wz.none')} inputmode="decimal" />
                 <span class="absolute top-1/2 right-3 -translate-y-1/2 text-muted">€</span></div></label>
             {#if fixed.length && fixedValid}
               <p class="hint">{t('wz.fixed_already', euro(fixed.reduce((s, f) => s + parseAmount(f.amount), 0)))}</p>

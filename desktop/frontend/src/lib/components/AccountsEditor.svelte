@@ -32,7 +32,7 @@
           </select>
         {/if}
         <div class="relative w-32">
-          <input class="field num py-1.5 pr-6 text-right" bind:value={r.amount} disabled={r.excluded} placeholder={r.excluded ? '—' : zero}
+          <input class="field num py-1.5 pr-7! text-right" bind:value={r.amount} disabled={r.excluded} placeholder={r.excluded ? '—' : zero}
             inputmode="decimal" aria-label={t('ac.amount', r.name)} />
           <span class="absolute top-1/2 right-2 -translate-y-1/2 text-sm text-muted">€</span>
         </div>

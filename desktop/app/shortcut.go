@@ -233,7 +233,7 @@ func (a *App) SendShortcutCode() (*IPhoneProfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := a.tg.SendToSaved(code); err != nil {
+	if err := a.tg.SendToSaved(code, shortcutDownload()); err != nil {
 		return nil, i18n.Errorf("app.saved_failed", err)
 	}
 	return &IPhoneProfile{Warnings: warnings}, a.rememberCode(code)

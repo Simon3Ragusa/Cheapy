@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/gotd/td/tg"
 
@@ -134,15 +135,22 @@ func (c *Client) ConnectBot(username string) (Chat, Bot, error) {
 }
 
 // SendToSaved writes text in the account's own Saved Messages (InputPeerSelf): nobody else can read it.
-func (c *Client) SendToSaved(text string) error {
+func (c *Client) SendToSaved(text, download string) error {
 	return c.withCtx(func(ctx context.Context) error {
 		if err := c.authorized(ctx); err != nil {
 			return err
 		}
 		var b [8]byte
 		rand.Read(b[:])
-		_, err := c.api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{Peer: &tg.InputPeerSelf{}, Message: text,
-			RandomID: int64(binary.LittleEndian.Uint64(b[:]))})
+		req := &tg.MessagesSendMessageRequest{Peer: &tg.InputPeerSelf{}, Message: text,
+			RandomID: int64(binary.LittleEndian.Uint64(b[:]))}
+		if offset := strings.Index(text, `"shortcut":"`+download+`"`); download != "" && offset >= 0 {
+			offset += len(`"shortcut":"`)
+			req.SetEntities([]tg.MessageEntityClass{&tg.MessageEntityURL{
+				Offset: len(utf16.Encode([]rune(text[:offset]))), Length: len(utf16.Encode([]rune(download))),
+			}})
+		}
+		_, err := c.api.MessagesSendMessage(ctx, req)
 		return err
 	})
 }

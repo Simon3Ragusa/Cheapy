@@ -125,7 +125,7 @@ export interface TelegramMessage {
 export interface ExportPreview {
   from_start: boolean; valid: TelegramMessage[]; to_map: TelegramMessage[]; invalid: TelegramMessage[]
   ambiguous: TelegramMessage[]; present: TelegramMessage[]
-  already_present: number; fixed_costs: Transaction[]; anomalies: number
+  already_present: number; fixed_costs: Transaction[]; anomalies: number; linked_refs: string[] | null
 }
 export type ExportAction = 'import' | 'link' | 'later' | 'discard'
 export interface ExportChoice { action: ExportAction; ref: string }

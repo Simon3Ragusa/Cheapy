@@ -89,9 +89,45 @@
 
   // rows a message may be linked to: the older version's row first, then its month; never another message's
   const otherMessage = (ref: string, id: number) => { const r = /^TG-(\d+)(@|$)/.exec(ref); return !!r && Number(r[1]) !== id }
+  const unavailable = $derived(new Set(preview?.linked_refs ?? []))
   const targets = (m: TelegramMessage): Transaction[] => {
     const month = d.months[m.date.slice(0, 7)]?.transactions ?? []
-    return [...m.matches, ...month.filter((r) => !m.matches.some((x) => x.ref === r.ref))].filter((r) => !otherMessage(r.ref, m.id))
+    return [...m.matches, ...month.filter((r) => !m.matches.some((x) => x.ref === r.ref))]
+      .filter((r) => !unavailable.has(r.ref) && !otherMessage(r.ref, m.id))
+  }
+
+  const normalizeNote = (note: string) => note.trim().replace(/\s+/g, ' ').toLowerCase()
+  const autoLinks = $derived.by(() => {
+    if (!fMonth || !preview) return []
+    const taken = new Set([
+      ...preview.present.flatMap((m) => m.matches.map((r) => r.ref)),
+      ...Object.entries(linkRef).filter(([id]) => action[id] === 'link').map(([, ref]) => ref),
+    ])
+    const matches = candidates.filter((m) => m.date.startsWith(fMonth) && !m.error && catOf(m))
+      .map((m) => ({ m, rows: targets(m).filter((r) => {
+        const note = normalizeNote(m.note)
+        const sameDate = note ? r.date.slice(0, 10) === m.date.slice(0, 10) : r.date === m.date
+        return !!r.ref && !/^TG-\d+@/.test(r.ref) && sameDate && r.category === catOf(m) &&
+          r.type === typeOf(catOf(m)) && Math.round(r.amount * 100) === Math.round(m.amount * 100) &&
+          normalizeNote(r.note) === note
+      }) }))
+    const uses = new Map<string, number>()
+    for (const { rows } of matches) {
+      for (const { ref } of rows) uses.set(ref, (uses.get(ref) ?? 0) + 1)
+    }
+    return matches.flatMap(({ m, rows }) => {
+      const id = String(m.id)
+      const ref = rows[0]?.ref
+      return rows.length === 1 && uses.get(ref) === 1 && !taken.has(ref) &&
+        shown(m) && ['import', 'later'].includes(action[id]) ? [{ id, ref }] : []
+    })
+  })
+
+  function applyAutoLinks() {
+    for (const { id, ref } of autoLinks) {
+      linkRef[id] = ref
+      action[id] = 'link'
+    }
   }
 
   async function confirm() {
@@ -190,17 +226,23 @@
     </div>
 
     {#if tab !== 'fixed'}
-      <div class="mb-2 flex gap-2">
-        <select class="field py-1.5 text-[13px]" bind:value={fMonth}>
+      <div class="mb-2 flex flex-wrap gap-2">
+        <select class="field py-1.5 text-[13px]" aria-label={t('ex.all_months')} bind:value={fMonth}>
           <option value="">{t('ex.all_months')}</option>
           {#each months as k (k)}<option value={k}>{d.months[k]?.name ?? k}</option>{/each}
         </select>
-        <select class="field py-1.5 text-[13px]" bind:value={fCat}>
+        <select class="field py-1.5 text-[13px]" aria-label={t('ex.all_categories')} bind:value={fCat}>
           <option value="">{t('ex.all_categories')}</option>
           {#each cats as c (c)}<option value={c}>{c}</option>{/each}
         </select>
-        <input class="field num w-28! py-1.5 text-[13px]" inputmode="decimal" placeholder={t('ex.amount_filter')} bind:value={fAmount} />
+        <input class="field num w-28! py-1.5 text-[13px]" inputmode="decimal" aria-label={t('ex.amount_filter')} placeholder={t('ex.amount_filter')} bind:value={fAmount} />
       </div>
+      {#if fMonth}
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+          <button type="button" class="btn btn-small" disabled={busy || !autoLinks.length} onclick={applyAutoLinks}>{t('ex.auto_link', autoLinks.length)}</button>
+          <span class="text-xs text-muted">{t('ex.auto_link_hint')}</span>
+        </div>
+      {/if}
     {/if}
 
     <div class="divide-y divide-line">

@@ -8,11 +8,13 @@
   import { t, type Key } from '../../lib/i18n.svelte'
   import { ClipboardSetText } from '../../../wailsjs/runtime/runtime'
 
-  // ready: the setup code is up to date (the wizard then shows "Next" instead of "Skip")
+  // The user finishes the setup guide explicitly after the test on the iPhone.
   let { chat, usableChat, ready = $bindable(false) }: { chat: string; usableChat: boolean; ready?: boolean } = $props()
 
   let sc = $state<Shortcut | null>(null)
-  $effect(() => { ready = !!sc?.sent && !sc.stale })
+  let setupStep = $state(1)
+  let setupFinished = $state(false)
+  $effect(() => { ready = setupFinished })
   let username = $state('')
   let changeBot = $state(false)
   let busy = $state(false) // one action at a time: a second tap does nothing
@@ -31,7 +33,12 @@
     [true, 'sc.up4_title', 'sc.up4_how'], [true, 'sc.up5_title', 'sc.up5_how'],
   ]
 
-  onMount(async () => { try { sc = await shortcut() } catch (e) { error = (e as Error).message } })
+  onMount(async () => {
+    try {
+      sc = await shortcut()
+      if (sc.configured) setupStep = 3
+    } catch (e) { error = (e as Error).message }
+  })
 
   async function action(f: () => Promise<void>) {
     if (busy) return
@@ -43,6 +50,7 @@
   const addBot = () => action(async () => {
     sc = await configureShortcut(username)
     username = ''; changeBot = false
+    setupStep = 3
     notify(t('sc.bot_added', sc.bot, chat))
   })
   const sendCode = () => action(async () => {
@@ -57,8 +65,20 @@
     sc = await shortcut()
     notify(t('sc.code_copied'))
   })
-  const forget = () => action(async () => { await disconnectShortcut(); sc = await shortcut() })
+  const copyDownload = () => action(async () => {
+    if (!await ClipboardSetText(sc!.download)) throw new Error(t('sc.copy_error'))
+    notify(t('sc.download_copied'))
+  })
+  const forget = () => action(async () => { await disconnectShortcut(); sc = await shortcut(); setupStep = 1; setupFinished = false })
 </script>
+
+{#snippet downloadStep()}
+  <div class="mt-2 rounded-lg border border-line bg-surface-2 p-3 text-[13px]">
+    <p class="font-semibold">{t('sc.download_required')}</p>
+    <p class="mt-1 text-fg-2">{t('sc.download_where')}</p>
+    {#if sc?.download}<button type="button" class="btn btn-small mt-2" disabled={busy} onclick={copyDownload}>{t('sc.download_link')}</button>{/if}
+  </div>
+{/snippet}
 
 {#snippet where(phone: boolean, label: Key)}
   <span class="mr-1.5 inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 align-middle text-[11px] font-medium text-fg-2">
@@ -93,9 +113,10 @@
       <div class="text-sm font-medium">{t('sc.up_title')}</div>
       <p class="mt-1 text-[13px] text-fg-2">{t('sc.up_same', chat, sc.bot)}</p>
       <p class="mt-1 text-xs text-muted">{t('sc.up_old_ok')}</p>
+      <p class="mt-3 text-xs font-medium text-muted">{t('sc.step_progress', step + 1, updateSteps.length)}</p>
       <ol class="mt-3 space-y-3">
         {#each updateSteps as [phone, title, how], i}
-          <li>
+          {#if i === step}<li>
             {@render stepTitle(i + 1, i < step, t(title))}
             {#if i === step}
               <div class="pl-7">
@@ -110,6 +131,8 @@
                   </div>
                   <p class="mt-1 text-xs text-muted">{t('sc.s3_next')}</p>
                   {#each warnings as w}<p class="mt-1 text-xs text-warn">{w}</p>{/each}
+                {:else if i === 1}
+                  {@render downloadStep()}
                 {:else if i === 2}
                   <p class="mt-1 text-xs text-muted">{t('sc.up3_token')}</p>
                   <p class="mt-1 flex items-start gap-1.5 text-xs text-warn"><ShieldAlert size={14} class="mt-px shrink-0" /> {t('sc.secret')}</p>
@@ -118,7 +141,7 @@
                 {/if}
               </div>
             {/if}
-          </li>
+          </li>{/if}
         {/each}
       </ol>
       <div class="mt-3 flex flex-wrap gap-2">
@@ -141,9 +164,10 @@
         <button class="btn btn-small mt-2" disabled={busy} onclick={() => goUpdate(update ?? 0)}>{t(update === null ? 'sc.up_title' : 'sc.up_resume')}</button>
       </div>
     {/if}
-    <ol class="mt-4 space-y-5">
+    <p class="mt-4 text-xs font-medium text-muted">{t('sc.step_progress', setupStep, 7)}</p>
+    <ol class="mt-2">
       <!-- 1. the bot, created by the user with BotFather (an older version may have saved one already) -->
-      <li>
+      <li hidden={setupStep !== 1}>
         {@render stepTitle(1, sc.configured || sc.legacy, t('sc.s1_title'))}
         {#if sc.legacy}<p class="mt-1.5 ml-7 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{t('sc.legacy')}</p>{:else}
         <p class="mt-1.5 pl-7 text-[13px] text-fg-2">
@@ -157,13 +181,13 @@
       </li>
 
       <!-- 2. the bot added to the expenses chat by its public username -->
-      <li>
+      <li hidden={setupStep !== 2}>
         {@render stepTitle(2, sc.configured && !changeBot, t('sc.s2_title', chat))}
         <div class="pl-7">
           {#if sc.configured && !changeBot}
             <p class="mt-1.5 text-[13px] text-fg-2">{t('sc.s2_done', sc.bot, chat)}</p>
             <div class="mt-2 flex gap-2">
-              <button class="btn btn-small" disabled={busy} onclick={() => (changeBot = true)}>{t('sc.change_bot')}</button>
+              <button class="btn btn-small" disabled={busy} onclick={() => { changeBot = true; updateOpen = false }}>{t('sc.change_bot')}</button>
               <button class="btn btn-text btn-small" disabled={busy} onclick={forget}><Unlink size={14} /> {t('sc.forget')}</button>
             </div>
           {:else}
@@ -182,7 +206,7 @@
 
       {#if sc.configured && !changeBot}
         <!-- 3. the setup code (no secret) to the user's own Saved Messages -->
-        <li>
+        <li hidden={setupStep !== 3}>
           {@render stepTitle(3, sc.sent && !sc.stale, t('sc.s3_title'))}
           <div class="pl-7">
             {#if sc.stale}<p class="mt-1.5 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">{t('sc.stale')}</p>{/if}
@@ -199,28 +223,38 @@
         </li>
 
         <!-- 4-6 on the iPhone -->
-        <li>
+        <li hidden={setupStep !== 4}>
           {@render stepTitle(4, false, t('sc.s4_title'))}
           <p class="mt-1.5 pl-7 text-[13px] text-fg-2">{@render where(true, 'sc.on_iphone')} {t('sc.s4_how')}</p>
-          <p class="mt-1 pl-7 text-xs text-muted">{t('sc.s4_next')}</p>
+          <div class="pl-7">{@render downloadStep()}</div>
         </li>
-        <li>
+        <li hidden={setupStep !== 5}>
           {@render stepTitle(5, false, t('sc.s5_title'))}
           <p class="mt-1.5 pl-7 text-[13px] text-fg-2">{@render where(true, 'sc.on_iphone')} {t('sc.s5_how')}</p>
           <p class="mt-1 pl-7 text-xs text-muted">{t('sc.s5_check')}</p>
           <p class="mt-1 flex items-start gap-1.5 pl-7 text-xs text-warn"><ShieldAlert size={14} class="mt-px shrink-0" /> {t('sc.secret')}</p>
         </li>
-        <li>
+        <li hidden={setupStep !== 6}>
           {@render stepTitle(6, false, t('sc.s6_title'))}
           <p class="mt-1.5 pl-7 text-[13px] text-fg-2">{@render where(true, 'sc.on_iphone')} {t('sc.s6_how')}</p>
           <p class="mt-1 pl-7 text-xs text-muted">{t('sc.s6_errors')}</p>
         </li>
-        <li>
+        <li hidden={setupStep !== 7}>
           {@render stepTitle(7, false, t('sc.s7_title'))}
           <p class="mt-1.5 pl-7 text-[13px] text-fg-2">{@render where(true, 'sc.on_iphone')} {t('sc.s7_how')}</p>
         </li>
       {/if}
     </ol>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {#if setupStep > 1}
+        <button type="button" class="btn btn-small" disabled={busy} onclick={() => (setupStep -= 1)}>{t('sc.up_back')}</button>
+      {/if}
+      {#if setupStep < 7}
+        <button type="button" class="btn btn-primary btn-small" disabled={busy || (setupStep >= 2 && (!sc.configured || changeBot)) || (setupStep === 3 && (!sc.sent || sc.stale))} onclick={() => (setupStep += 1)}>{t('sc.up_next')}</button>
+      {:else}
+        <button type="button" class="btn btn-primary btn-small" disabled={setupFinished} onclick={() => (setupFinished = true)}>{t('sc.up_done')}</button>
+      {/if}
+    </div>
 
     {#if error}<p class="mt-3 text-sm text-warn" role="alert">{error}</p>{/if}
     <p class="mt-4 text-xs text-muted">{t('sc.rotate')}
