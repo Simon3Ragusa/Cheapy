@@ -15,7 +15,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Monthly statements: one file per month, EstrattoConto_<Mese><Anno>.xlsx (Italian) or

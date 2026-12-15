@@ -3,9 +3,6 @@
 # The tag message becomes the note of the release (the app shows it too when it offers the update).
 # A tag with a suffix (v1.3.0-rc.1) is published as a pre-release, for the beta channel only.
 # Desktop apps only: the browser version is no longer published (it is still built by ci.yml for development).
-# Required repository secrets (Settings → Secrets and variables → Actions), the project's Telegram app from
-# my.telegram.org → API development tools: TG_API_ID (number) and TG_API_HASH (32 hex characters). Without
-# them the build stops: users would have no way to sign in to Telegram.
 name: Release
 
 on:
@@ -29,24 +26,18 @@ jobs:
       - run: go test ./app/... ./chat/... ./core/...   # the main package needs the built frontend
       - name: Build
         env:
-          REPORT_BOT: "${{ vars.REPORT_BOT || secrets.REPORT_BOT }}"   # reports bot: see reports.yml
-          TG_API_ID: "${{ secrets.TG_API_ID }}"       # the project's Telegram app (my.telegram.org): see README
-          TG_API_HASH: "${{ secrets.TG_API_HASH }}"
+          REPORT_BOT: "${{ vars.REPORT_BOT }}"   # reports bot: see reports.yml
         run: |
           REPORT_BOT="${REPORT_BOT#@}"
           if [[ -n "$REPORT_BOT" && ! "$REPORT_BOT" =~ ^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$ ]]; then
             echo "REPORT_BOT is not a valid bot username (letters, digits, _; it ends with bot)"; exit 1
           fi
-          # without them the release could not sign in to Telegram: stop here (the values are never printed)
-          if [[ ! "$TG_API_ID" =~ ^[1-9][0-9]{0,9}$ || ! "$TG_API_HASH" =~ ^[0-9a-f]{32}$ ]] || (( TG_API_ID > 2147483647 )); then
-            echo "::error::Secrets TG_API_ID (a number) and TG_API_HASH (32 hex characters) are missing or malformed"; exit 1
-          fi
           V="${GITHUB_REF_NAME#v}"
-          FLAGS="-s -w -X FinanceTracker/app.Version=$V -X FinanceTracker/app.ReportBot=$REPORT_BOT"
-          FLAGS="$FLAGS -X FinanceTracker/chat.BuildAppID=$TG_API_ID -X FinanceTracker/chat.BuildAppHash=$TG_API_HASH"
+          node -e 'const fs = require("node:fs"); const file = "wails.json"; const config = JSON.parse(fs.readFileSync(file, "utf8")); config.info.productVersion = process.argv[1]; fs.writeFileSync(file, JSON.stringify(config));' "${V%%-*}"
+          FLAGS="-s -w -X Cheapy/app.Version=$V -X Cheapy/app.ReportBot=$REPORT_BOT"
           wails build -clean -trimpath -ldflags "$FLAGS"
           mkdir -p ../out
-          cp build/bin/FinanceTracker.exe ../out/FinanceTracker-windows.exe
+          cp build/bin/Cheapy.exe ../out/Cheapy-windows.exe
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: out/*, if-no-files-found: error }
 
@@ -62,26 +53,20 @@ jobs:
       - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
       - name: Build
         env:
-          REPORT_BOT: "${{ vars.REPORT_BOT || secrets.REPORT_BOT }}"   # reports bot: see reports.yml
-          TG_API_ID: "${{ secrets.TG_API_ID }}"       # the project's Telegram app (my.telegram.org): see README
-          TG_API_HASH: "${{ secrets.TG_API_HASH }}"
+          REPORT_BOT: "${{ vars.REPORT_BOT }}"   # reports bot: see reports.yml
         run: |
           REPORT_BOT="${REPORT_BOT#@}"
           if [[ -n "$REPORT_BOT" && ! "$REPORT_BOT" =~ ^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$ ]]; then
             echo "REPORT_BOT is not a valid bot username (letters, digits, _; it ends with bot)"; exit 1
           fi
-          # without them the release could not sign in to Telegram: stop here (the values are never printed)
-          if [[ ! "$TG_API_ID" =~ ^[1-9][0-9]{0,9}$ || ! "$TG_API_HASH" =~ ^[0-9a-f]{32}$ ]] || (( TG_API_ID > 2147483647 )); then
-            echo "::error::Secrets TG_API_ID (a number) and TG_API_HASH (32 hex characters) are missing or malformed"; exit 1
-          fi
           V="${GITHUB_REF_NAME#v}"
-          FLAGS="-s -w -X FinanceTracker/app.Version=$V -X FinanceTracker/app.ReportBot=$REPORT_BOT"
-          FLAGS="$FLAGS -X FinanceTracker/chat.BuildAppID=$TG_API_ID -X FinanceTracker/chat.BuildAppHash=$TG_API_HASH"
+          node -e 'const fs = require("node:fs"); const file = "wails.json"; const config = JSON.parse(fs.readFileSync(file, "utf8")); config.info.productVersion = process.argv[1]; fs.writeFileSync(file, JSON.stringify(config));' "${V%%-*}"
+          FLAGS="-s -w -X Cheapy/app.Version=$V -X Cheapy/app.ReportBot=$REPORT_BOT"
           wails build -clean -trimpath -platform darwin/universal -ldflags "$FLAGS"
           # "ad hoc" signature (no Apple certificate): needed for the Mac to run the app
-          codesign --force --deep --sign - build/bin/FinanceTracker.app
+          codesign --force --deep --sign - build/bin/Cheapy.app
           mkdir -p ../out
-          ditto -c -k --keepParent build/bin/FinanceTracker.app ../out/FinanceTracker-mac.zip
+          ditto -c -k --keepParent build/bin/Cheapy.app ../out/Cheapy-mac.zip
       - uses: actions/upload-artifact@v7
         with: { name: mac, path: out/*, if-no-files-found: error }
 
@@ -97,7 +82,7 @@ jobs:
       - name: iPhone shortcut
         run: |
           # the generic signed shortcut (ios/README.md): no personal data, no token; the app links this release's copy
-          f=ios/FinanceTracker.shortcut
+          f=ios/Cheapy.shortcut
           if [[ ! -s "$f" || "$(head -c 4 "$f")" != AEA1 ]]; then
             echo "::error::$f is missing or not signed (see ios/README.md)"; exit 1
           fi
@@ -112,4 +97,4 @@ jobs:
           # the installer and the other apps keep using releases/latest, which is never a pre-release
           kind=(--latest)
           [[ "$GITHUB_REF_NAME" == *-* ]] && kind=(--prerelease --latest=false)
-          gh release create "$GITHUB_REF_NAME" * --verify-tag --title "FinanceTracker ${GITHUB_REF_NAME#v}" --notes-from-tag "${kind[@]}"
+          gh release create "$GITHUB_REF_NAME" * --verify-tag --title "Cheapy ${GITHUB_REF_NAME#v}" --notes-from-tag "${kind[@]}"

@@ -208,7 +208,7 @@ export const pages = {
   // ---- first setup
   'wz.language': ['Lingua', 'Language'],
   'wz.remove_cat': ['Togli {0}', 'Remove {0}'],
-  'wz.welcome': ['Benvenuto in FinanceTracker', 'Welcome to FinanceTracker'],
+  'wz.welcome': ['Benvenuto in Cheapy', 'Welcome to Cheapy'],
   'wz.intro': ['Tieni traccia di spese ed entrate e vedi quanto puoi spendere ogni giorno fino al prossimo stipendio. Puoi scrivere le spese in una chat Telegram e importarle con un clic.',
     'Keep track of expenses and income and see how much you can spend every day until the next salary. You can write your expenses in a Telegram chat and import them with one click.'],
   'wz.intro2': ['Ti faccio qualche domanda per partire: un paio di minuti. Potrai cambiare tutto dopo.',
@@ -248,7 +248,7 @@ export const pages = {
   'wz.ready': ['Tutto pronto', 'All set'],
   'wz.ready_hint': ['Puoi già aggiungere spese a mano dalla Panoramica. Telegram e il widget per iPhone sono sempre in Impostazioni → Telegram.',
     'You can already add expenses by hand from the Overview. Telegram and the iPhone widget are always in Settings → Telegram.'],
-  'wz.open_app': ['Apri FinanceTracker', 'Open FinanceTracker'],
+  'wz.open_app': ['Apri Cheapy', 'Open Cheapy'],
   'wz.tg_title': ['Spese da Telegram (facoltativo)', 'Expenses from Telegram (optional)'],
   'wz.tg_hint': ['Scrivi le spese in una chat Telegram, anche dal telefono, e importale con un clic. Accedi col tuo account, controlla che sia il tuo, poi scegli un gruppo o canale esistente oppure crea un canale privato per le spese.',
     'Write your expenses in a Telegram chat, from your phone too, and import them with a click. Sign in with your account, check it is yours, then choose an existing group or channel or create a private expenses channel.'],

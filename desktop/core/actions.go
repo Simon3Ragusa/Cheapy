@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Actions that change the data.

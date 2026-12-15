@@ -5,13 +5,13 @@ import (
 	"path/filepath"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // lockWait: how long a new copy waits for the old one to release the data (restart after an update).
 var lockWait = 8 * time.Second
 
-// ErrAlreadyOpen: another copy of FinanceTracker (window or browser version) already uses the same data.
+// ErrAlreadyOpen: another copy of Cheapy (window or browser version) already uses the same data.
 var ErrAlreadyOpen = i18n.Err("app.already_open")
 
 // lockData takes an exclusive lock on the data folder for the whole life of the process.

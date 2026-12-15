@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Service brings together configuration and statements and does the calculations.

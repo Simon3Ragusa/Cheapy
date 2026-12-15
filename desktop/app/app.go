@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"FinanceTracker/chat"
-	"FinanceTracker/core"
-	"FinanceTracker/i18n"
+	"Cheapy/chat"
+	"Cheapy/core"
+	"Cheapy/i18n"
 )
 
 // UI: what depends on how the app is shown (native window or browser).
@@ -58,10 +58,11 @@ func New(ui UI) *App { return &App{ui: ui} }
 func Start(a *App) {
 	cleanOld()
 	// window and browser version use the same data: only one copy open at a time
-	if a.lock, a.err = lockData(core.HomeDir()); a.err != nil {
+	home := core.HomeDir()
+	if a.lock, a.err = lockData(home); a.err != nil {
 		return
 	}
-	store := core.NewStore(core.HomeDir())
+	store := core.NewStore(home)
 	a.firstRun = store.FirstRun()
 	if s, err := store.Settings(); err == nil && s.Language != "" {
 		i18n.Set(s.Language)
@@ -569,6 +570,32 @@ func (a *App) CompleteSetup(c InitialSetup) error {
 
 // ------------------------------------------------------------------ Telegram
 
+// TelegramSaveCredentials takes local Telegram application credentials; they are never returned to the frontend.
+func (a *App) TelegramSaveCredentials(apiID, apiHash string) error {
+	if Mode != "window" || a.tg == nil {
+		return ErrNotAvailable
+	}
+	id, idErr := strconv.ParseUint(strings.TrimSpace(apiID), 10, 31)
+	hash := strings.TrimSpace(apiHash)
+	_, hashErr := hex.DecodeString(hash)
+	if idErr != nil || id == 0 || len(hash) != 32 || hashErr != nil {
+		return i18n.Err("tg.bad_credentials")
+	}
+	release, err := a.acquire()
+	defer release()
+	if err != nil {
+		return err
+	}
+	s := a.svc.Settings
+	s.ApiID, s.ApiHash = int64(id), strings.ToLower(hash)
+	if err := a.svc.SaveSettings(s); err != nil {
+		return err
+	}
+	a.tg.Update(s)
+	a.svc.Telegram = a.tg
+	return nil
+}
+
 func (a *App) TelegramStatus() chat.Status {
 	if a.tg == nil {
 		return chat.Status{}
@@ -589,7 +616,7 @@ func pendingChannel(cs core.ChatState, channel, account int64) bool {
 	return channel == 0 && cs.ChannelMarker != "" && account != 0 && cs.ChannelAccount == account
 }
 
-// TelegramCreateChannel creates the private channel "FinanceTracker expenses" and chooses it, only while
+// TelegramCreateChannel creates the private channel "Cheapy expenses" and chooses it, only while
 // no chat is chosen. If an earlier attempt had no sure answer it only looks for that channel (by the marker
 // in its description) and, if it is not found, asks to choose it by hand: never a second blind creation.
 func (a *App) TelegramCreateChannel() (string, error) {
@@ -856,7 +883,7 @@ func (a *App) LoadBankFile(name string, content []byte) (*BankFile, error) {
 		return nil, i18n.Err("app.file_too_big")
 	}
 	// ReadBankTable recognises the format from the extension: a temporary copy with the same extension
-	dir, err := os.MkdirTemp("", "financetracker-bank")
+	dir, err := os.MkdirTemp("", "cheapy-bank")
 	if err != nil {
 		return nil, err
 	}

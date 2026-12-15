@@ -3,8 +3,8 @@ package app
 import (
 	"testing"
 
-	"FinanceTracker/core"
-	"FinanceTracker/i18n"
+	"Cheapy/core"
+	"Cheapy/i18n"
 )
 
 // With the comparison suspended the three calls stop before touching files or data (empty App: no service).

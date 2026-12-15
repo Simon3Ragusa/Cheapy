@@ -12,16 +12,16 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // ReportBot: username of the bot that receives the reports, set by the release build
-// (-ldflags "-X FinanceTracker/app.ReportBot=name_bot", from the repository variable REPORT_BOT).
+// (-ldflags "-X Cheapy/app.ReportBot=name_bot", from the repository variable REPORT_BOT).
 // Empty or not valid: reports are off.
 var ReportBot = ""
 
 // ReportMarker opens every report: the Action ignores the messages without it.
-const ReportMarker = "#FinanceTracker-report"
+const ReportMarker = "#Cheapy-report"
 
 const (
 	ReportMinLen   = 10

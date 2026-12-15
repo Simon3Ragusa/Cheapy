@@ -4,8 +4,8 @@
   import { onDestroy, onMount } from 'svelte'
   import { CircleCheck, LoaderCircle, LogOut, MessageCircle, Search, ShieldAlert } from '@lucide/svelte'
   import {
-    listen, mode, telegramSignIn, telegramChats, telegramLogOut, telegramSendCode,
-    telegramPassword, telegramChooseChat, telegramCreateChannel, telegramQR, telegramQRCancel, telegramStatus, type TelegramChat, type TelegramStatus,
+    listen, mode, openLink, telegramSignIn, telegramChats, telegramLogOut, telegramSendCode,
+    telegramPassword, telegramChooseChat, telegramCreateChannel, telegramQR, telegramQRCancel, telegramSaveCredentials, telegramStatus, type TelegramChat, type TelegramStatus,
   } from '../api'
   import { notify } from '../state.svelte'
   import { i18n, t, type Key } from '../i18n.svelte'
@@ -17,6 +17,9 @@
   // sign in: QR code by default (window only: in the browser the login token must not travel over the local server)
   const qrAvailable = mode() === 'window'
   let step = $state<'qr' | 'phone' | 'code' | 'password'>(qrAvailable ? 'qr' : 'phone')
+  let apiID = $state('')
+  let apiHash = $state('')
+  let editCredentials = $state(false)
   let qr = $state('')
   let qrError = $state('')
   let attempt = 0 // answers of a replaced or abandoned QR login are ignored
@@ -74,6 +77,17 @@
     busy = false
   }
 
+  async function saveCredentials() {
+    stopQR()
+    await action(async () => {
+      await telegramSaveCredentials(apiID, apiHash)
+      apiID = ''; apiHash = ''; editCredentials = false
+      step = 'qr'
+      await refresh()
+    })
+    if (!editCredentials && status?.configured && !status.connected) startQR()
+  }
+
   const sendCode = () => action(async () => { await telegramSendCode(phone); step = 'code' })
   const signIn = () => action(async () => {
     const needs2FA = await telegramSignIn(code.replace(/\s/g, ''))
@@ -110,13 +124,27 @@
 {#if !status}
   <div class="mt-8 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={16} class="spin" /> {t('tg.checking')}</div>
 {:else}
-  {#if status.error}
+  {#if status.error && (status.configured || !qrAvailable)}
     <p class="mt-4 rounded-xl bg-neg-soft px-3.5 py-2.5 text-[13px] text-neg">{status.error}</p>
   {/if}
 
-  {#if !status.configured}
-    <!-- build without the project's Telegram keys: only the message above, nothing to fill in -->
-  {:else if !status.connected}
+  {#if qrAvailable && (!status.configured || editCredentials)}
+    <div class="mt-5 rounded-xl border border-line p-4">
+      <div class="text-sm font-medium">{t('tg.keys_title')}</div>
+      <p class="mt-1 text-[13px] text-fg-2">{t('tg.keys_how')}</p>
+      <button type="button" class="mt-2 text-sm text-accent underline" onclick={() => openLink('https://my.telegram.org/apps')}>{t('tg.keys_open')}</button>
+      <form class="mt-3 space-y-3" autocomplete="off" onsubmit={(e) => { e.preventDefault(); saveCredentials() }}>
+        <label class="block text-xs text-muted">API ID
+          <input class="field mt-1 w-full" bind:value={apiID} inputmode="numeric" autocomplete="off" />
+        </label>
+        <label class="block text-xs text-muted">API hash
+          <input class="field mt-1 w-full" type="password" bind:value={apiHash} autocomplete="off" spellcheck="false" />
+        </label>
+        <p class="text-xs text-muted">{t('tg.keys_private')}</p>
+        <button class="btn btn-primary" disabled={busy || !apiID.trim() || !apiHash.trim()}>{t('sc.up_next')}</button>
+      </form>
+    </div>
+  {:else if status.configured && !status.connected}
     <!-- sign in: QR code, or phone number and code; then the password if the account has one -->
     <div class="mt-5 rounded-xl border border-line p-4">
       <div class="text-sm font-medium">{t('tg.step2')}</div>
@@ -163,8 +191,9 @@
           <button class="btn btn-primary" disabled={!password || busy}>{t('tg.sign_in')}</button>
         </form>
       {/if}
+      {#if qrAvailable}<button type="button" class="mt-3 text-xs text-muted hover:underline" disabled={busy} onclick={() => { stopQR(); editCredentials = true }}>{t('tg.keys_change')}</button>{/if}
     </div>
-  {:else}
+  {:else if status.connected}
     <!-- connected: check the account, then the expenses chat -->
     <div class="mt-5 flex items-center gap-3 rounded-xl border border-line p-4">
       <CircleCheck size={20} class="text-pos" />

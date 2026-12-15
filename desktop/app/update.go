@@ -20,17 +20,17 @@ import (
 	"strings"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
-// Version of the app: set by the release build (-ldflags "-X FinanceTracker/app.Version=1.2.3").
+// Version of the app: set by the release build (-ldflags "-X Cheapy/app.Version=1.2.3").
 var Version = "dev"
 
 // Mode: "window" (Wails) or "browser" (web server); set by main. It decides which file to download.
 var Mode = "window"
 
 // Repository of the releases.
-const Repository = "Simon3Ragusa/FinanceTracker"
+const Repository = "Simon3Ragusa/Cheapy"
 
 var (
 	githubAPI      = "https://api.github.com"
@@ -171,16 +171,16 @@ func (a *App) betaUpdates() bool {
 func assetName() (string, error) {
 	switch goruntime.GOOS + "/" + Mode {
 	case "windows/window":
-		return "FinanceTracker-windows.exe", nil
+		return "Cheapy-windows.exe", nil
 	case "windows/browser":
-		return "FinanceTracker-server-windows.exe", nil
+		return "Cheapy-server-windows.exe", nil
 	case "darwin/window":
-		return "FinanceTracker-mac.zip", nil
+		return "Cheapy-mac.zip", nil
 	case "darwin/browser":
 		if goruntime.GOARCH == "arm64" {
-			return "FinanceTracker-server-mac-arm64", nil
+			return "Cheapy-server-mac-arm64", nil
 		}
-		return "FinanceTracker-server-mac-intel", nil
+		return "Cheapy-server-mac-intel", nil
 	}
 	return "", i18n.Err("upd.unsupported_os")
 }
@@ -190,7 +190,7 @@ func get(ctx context.Context, url string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "FinanceTracker/"+Version)
+	req.Header.Set("User-Agent", "Cheapy/"+Version)
 	r, err := httpClient.Do(req)
 	if err != nil {
 		return nil, i18n.Errorf("upd.offline", err)
@@ -286,7 +286,7 @@ func executable() (string, error) {
 	return filepath.EvalSymlinks(exe)
 }
 
-// macBundle: the FinanceTracker.app folder that contains the executable.
+// macBundle: the Cheapy.app folder that contains the executable.
 func macBundle(exe string) (string, error) {
 	app := filepath.Dir(filepath.Dir(filepath.Dir(exe))) // X.app/Contents/MacOS/X
 	if !strings.HasSuffix(app, ".app") {
@@ -329,7 +329,7 @@ func (a *App) Update() (string, error) {
 		}
 		dir = filepath.Dir(app)
 	}
-	tmp, err := os.MkdirTemp(dir, ".FinanceTracker-update-")
+	tmp, err := os.MkdirTemp(dir, ".Cheapy-update-")
 	if err != nil {
 		return "", i18n.Errorf("upd.cannot_write", dir, err)
 	}
@@ -348,7 +348,7 @@ func (a *App) Update() (string, error) {
 		if out, err := exec.Command("ditto", "-x", "-k", downloaded, tmp).CombinedOutput(); err != nil {
 			return "", i18n.Errorf("upd.unzip", strings.TrimSpace(string(out)))
 		}
-		fresh := filepath.Join(tmp, "FinanceTracker.app")
+		fresh := filepath.Join(tmp, "Cheapy.app")
 		if _, err := os.Stat(fresh); err != nil {
 			return "", i18n.Err("upd.no_app")
 		}

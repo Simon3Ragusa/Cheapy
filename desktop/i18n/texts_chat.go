@@ -100,7 +100,9 @@ func init() {
 	add(map[string][2]string{
 		// Telegram client
 		"tg.not_authenticated": {"Telegram non è collegato: accedi dalle impostazioni", "Telegram is not connected: log in from the settings"},
-		"tg.no_credentials":    {"Telegram non è disponibile in questa installazione: serve una versione ufficiale dell'app (o una build configurata con le chiavi Telegram del progetto)", "Telegram is not available in this installation: it needs an official version of the app (or a build set up with the project's Telegram keys)"},
+
+		"tg.no_credentials":    {"Configura le credenziali Telegram in Impostazioni → Telegram.", "Set up your Telegram credentials in Settings → Telegram."},
+		"tg.bad_credentials":   {"Inserisci un API ID numerico e un API hash di 32 caratteri esadecimali.", "Enter a numeric API ID and a 32-character hexadecimal API hash."},
 		"tg.qr_stopped":        {"accesso con QR interrotto", "QR login stopped"},
 		"tg.qr_expired":        {"il codice QR non è stato scansionato in tempo: riprova", "the QR code was not scanned in time: try again"},
 		"tg.session_convert":   {"conversione della sessione Telegram: %w", "converting the Telegram session: %w"},
@@ -117,7 +119,7 @@ func init() {
 
 		// bot of the iPhone shortcut
 		"bot.not_a_bot":       {"@%s non è un bot: usa lo username che BotFather ti ha dato (finisce con «bot»)", "@%s is not a bot: use the username BotFather gave you (it ends with “bot”)"},
-		"bot.channel_about":   {"Spese per FinanceTracker: le scrive il comando rapido dell'iPhone", "Expenses for FinanceTracker: written by the iPhone shortcut"},
+		"bot.channel_about":   {"Spese per Cheapy: le scrive il comando rapido dell'iPhone", "Expenses for Cheapy: written by the iPhone shortcut"},
 		"bot.create_failed":   {"non riesco a creare il canale: %w", "cannot create the channel: %w"},
 		"bot.channel_missing": {"canale creato, ma Telegram non l'ha restituito: sceglilo dall'elenco delle chat", "channel created, but Telegram did not return it: choose it from the list of chats"},
 		"bot.no_chat":         {"scegli prima la chat delle spese (o fai creare un canale nuovo)", "choose the expenses chat first (or have a new channel created)"},

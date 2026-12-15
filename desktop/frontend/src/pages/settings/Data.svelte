@@ -69,5 +69,5 @@
     <p class="mt-2 flex items-start gap-1.5 text-xs text-warn"><ShieldAlert size={14} class="mt-px shrink-0" /> {t('data.secret_hint')}</p>
   </div>
 
-  {#if inf}<p class="text-xs text-muted">FinanceTracker {inf.version}</p>{/if}
+  {#if inf}<p class="text-xs text-muted">Cheapy {inf.version}</p>{/if}
 </div>

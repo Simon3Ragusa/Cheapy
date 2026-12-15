@@ -44,7 +44,7 @@
   <div class="flex items-center justify-between">
     <div>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="text-sm select-none" onclick={tap}>FinanceTracker {version}</div>
+      <div class="text-sm select-none" onclick={tap}>Cheapy {version}</div>
       <div class="hint">{t('ver.hint')}</div>
     </div>
     <button class="btn btn-small" disabled={!inApp() || busy} onclick={check}>

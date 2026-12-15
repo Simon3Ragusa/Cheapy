@@ -1,14 +1,14 @@
 #!/bin/bash
-# Installs (or updates) FinanceTracker on Mac, downloading the latest version published on GitHub.
+# Installs (or updates) Cheapy on Mac, downloading the latest version published on GitHub.
 # Paste in the Terminal:
-#   curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.sh | bash
 # It installs the app with its own window, in Applications.
 # The browser version is no longer published: "browser" and "both" only explain how to switch, they install nothing.
-# The data stays where it is (~/Library/Application Support/FinanceTracker): reinstalling does not touch it.
+# The data stays where it is (~/Library/Application Support/Cheapy): reinstalling does not touch it.
 # Messages follow the language of the system (Italian or English).
 set -euo pipefail
 
-repo="Simon3Ragusa/FinanceTracker"
+repo="Simon3Ragusa/Cheapy"
 base="https://github.com/$repo/releases/latest/download"
 choice="${1:-app}"
 [ "$choice" = entrambe ] && choice=both   # name used by the first versions
@@ -48,23 +48,23 @@ fetch() {
 }
 
 step "$(msg "Cerco l'ultima versione" "Looking for the latest version")"
-curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || fail "$(msg "Non riesco a scaricare FinanceTracker da GitHub: sei online?" "I cannot download FinanceTracker from GitHub: are you online?")"
+curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || fail "$(msg "Non riesco a scaricare Cheapy da GitHub: sei online?" "I cannot download Cheapy from GitHub: are you online?")"
 
 dest_app=""
 install_app() {
   step "$(msg "Scarico l'app" "Downloading the app")"
-  fetch FinanceTracker-mac.zip
-  ditto -x -k "$tmp/FinanceTracker-mac.zip" "$tmp/app"
-  [ -d "$tmp/app/FinanceTracker.app" ] || fail "$(msg "Lo zip non contiene FinanceTracker.app." "The zip does not contain FinanceTracker.app.")"
-  osascript -e 'quit app "FinanceTracker"' >/dev/null 2>&1 || true
+  fetch Cheapy-mac.zip
+  ditto -x -k "$tmp/Cheapy-mac.zip" "$tmp/app"
+  [ -d "$tmp/app/Cheapy.app" ] || fail "$(msg "Lo zip non contiene Cheapy.app." "The zip does not contain Cheapy.app.")"
+  osascript -e 'quit app "Cheapy"' >/dev/null 2>&1 || true
   # in Applications if it is writable (the automatic updates need it too), otherwise in the home folder
   local dir="/Applications"
   [ -w "$dir" ] || { dir="$HOME/Applications"; mkdir -p "$dir"; }
-  dest_app="$dir/FinanceTracker.app"
+  dest_app="$dir/Cheapy.app"
   rm -rf "$dest_app"
-  ditto "$tmp/app/FinanceTracker.app" "$dest_app"
+  ditto "$tmp/app/Cheapy.app" "$dest_app"
   xattr -dr com.apple.quarantine "$dest_app" 2>/dev/null || true
-  printf '\033[32m✓ %s: %s\033[0m %s\n' "$(msg "App installata" "App installed")" "$dest_app" "$(msg "(Launchpad o Spotlight: «FinanceTracker»)" "(Launchpad or Spotlight: \"FinanceTracker\")")"
+  printf '\033[32m✓ %s: %s\033[0m %s\n' "$(msg "App installata" "App installed")" "$dest_app" "$(msg "(Launchpad o Spotlight: «Cheapy»)" "(Launchpad or Spotlight: \"Cheapy\")")"
 }
 
 install_app

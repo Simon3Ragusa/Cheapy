@@ -11,7 +11,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Writing a monthly statement: Summary (KPIs, totals per category, pie chart, weeks x categories),

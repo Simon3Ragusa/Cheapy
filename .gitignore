@@ -1,4 +1,4 @@
-# dati personali: stanno in %APPDATA%\FinanceTracker, mai nel repository
+# dati personali: stanno in %APPDATA%\Cheapy, mai nel repository
 data/
 !devdata/data/
 data (vecchio)/

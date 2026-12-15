@@ -2,7 +2,7 @@
 
 **Italiano** · [English](safety.md)
 
-FinanceTracker tiene i tuoi dati sul tuo computer e legge le spese dal tuo account Telegram. Per questo
+Cheapy tiene i tuoi dati sul tuo computer e legge le spese dal tuo account Telegram. Per questo
 quasi tutta la sicurezza dipende da poche abitudini. Sono queste.
 
 ## Le regole
@@ -16,7 +16,7 @@ quasi tutta la sicurezza dipende da poche abitudini. Sono queste.
 3. **Tieni per te la copia configurata del comando rapido** e le schermate che mostrano la chiave del bot.
 4. **Il canale delle spese è solo tuo.** Non aggiungere altre persone: vedrebbero tutte le tue spese.
 5. **Installa e aggiorna solo dal comando ufficiale o dalle
-   [release di questo repository](https://github.com/Simon3Ragusa/FinanceTracker/releases).** L'installer
+   [release di questo repository](https://github.com/Simon3Ragusa/Cheapy/releases).** L'installer
    controlla che i file siano quelli originali. Non usare copie ricevute da altri, nemmeno da un amico.
 6. **Nelle segnalazioni descrivi il problema, non i tuoi dati.** Importi, nomi e banca non servono per capire
    cosa non va.
@@ -28,8 +28,8 @@ quasi tutta la sicurezza dipende da poche abitudini. Sono queste.
 | Cosa è successo | Cosa fare |
 |---|---|
 | Hai dato il codice di Telegram a qualcuno | Subito: Telegram → Impostazioni → Dispositivi → *Termina tutte le altre sessioni*. Poi attiva la verifica in due passaggi (Impostazioni → Privacy e sicurezza). |
-| Hai perso o venduto il computer, o qualcuno ha copiato la cartella dei dati | Telegram → Impostazioni → Dispositivi → chiudi la sessione «FinanceTracker». Da quel momento la copia non serve più a niente. Sul computer nuovo ricollega Telegram. |
-| La chiave del bot è finita in giro (file o screenshot condivisi) | In Telegram apri @BotFather → `/revoke` sul tuo bot. Elimina il comando sull'iPhone e reinstallalo incollando la nuova risposta di BotFather. In FinanceTracker non cambia niente. |
+| Hai perso o venduto il computer, o qualcuno ha copiato la cartella dei dati | Telegram → Impostazioni → Dispositivi → chiudi la sessione «Cheapy». Da quel momento la copia non serve più a niente. Sul computer nuovo ricollega Telegram. |
+| La chiave del bot è finita in giro (file o screenshot condivisi) | In Telegram apri @BotFather → `/revoke` sul tuo bot. Elimina il comando sull'iPhone e reinstallalo incollando la nuova risposta di BotFather. In Cheapy non cambia niente. |
 | Nel canale compaiono spese che non hai scritto tu | È il segnale di una chiave del bot esposta: come sopra. Le spese finte le scarti nell'export. |
 | Qualcuno ti manda una "versione nuova" dell'app | Non aprirla. Gli aggiornamenti li propone l'app da sola. |
 

@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" alt="Logo di FinanceTracker" width="112">
+<img src="docs/assets/logo.svg" alt="Logo di Cheapy" width="112">
 
-# FinanceTracker
+# Cheapy
 
 **Tieni traccia di spese e guadagni dal computer, da una chat Telegram o con un comando rapido dall'iPhone,<br>e sai ogni giorno quanto puoi spendere fino allo stipendio.**
 
-[![Release](https://img.shields.io/github/v/release/Simon3Ragusa/FinanceTracker?label=release)](https://github.com/Simon3Ragusa/FinanceTracker/releases/latest)
-[![CI](https://github.com/Simon3Ragusa/FinanceTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Simon3Ragusa/FinanceTracker/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Simon3Ragusa/Cheapy?label=release)](https://github.com/Simon3Ragusa/Cheapy/releases/latest)
+[![CI](https://github.com/Simon3Ragusa/Cheapy/actions/workflows/ci.yml/badge.svg)](https://github.com/Simon3Ragusa/Cheapy/actions/workflows/ci.yml)
 ![Windows | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-555)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
@@ -27,13 +27,13 @@ Un comando, una volta sola. Dopo, l'app si aggiorna da sola: quando esce una ver
 **Mac**: apri il Terminale (⌘ spazio, «Terminale») e incolla:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.sh | bash
 ```
 
 **Windows**: apri PowerShell (tasto Windows, «PowerShell») e incolla:
 
 ```powershell
-irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.ps1 | iex
 ```
 
 Al primo avvio una configurazione guidata ti chiede lingua, saldo, giorno dello stipendio, categorie e spese fisse.
@@ -45,7 +45,7 @@ Lo stesso comando serve anche per reinstallare o riparare l'app: i dati non veng
 
 > L'app non è firmata con un certificato Apple o Microsoft (costano). Per questo si installa con il comando
 > e non scaricando il file dal browser: così il sistema non la blocca. Il comando scarica sempre dalle
-> [release](https://github.com/Simon3Ragusa/FinanceTracker/releases) di questo repository e ne controlla
+> [release](https://github.com/Simon3Ragusa/Cheapy/releases) di questo repository e ne controlla
 > l'impronta SHA-256.
 
 ## Cosa fa
@@ -68,7 +68,7 @@ Lo stesso comando serve anche per reinstallare o riparare l'app: i dati non veng
 
 ## Telegram e iPhone (facoltativo)
 
-1. **Collegare Telegram** (Impostazioni → Telegram): inquadra il codice QR col telefono (Telegram →
+1. **Collegare Telegram** (Impostazioni → Telegram): inserisci una volta API ID e API hash dal [portale ufficiale di Telegram](https://my.telegram.org/apps). Poi inquadra il codice QR col telefono (Telegram →
    Impostazioni → Dispositivi → Collega dispositivo desktop), oppure accedi col numero e il codice. Poi scegli la chat
    delle spese. Puoi farlo anche più tardi: la configurazione iniziale lo propone alla fine.
 2. **Widget per iPhone**: crea un bot con [@BotFather](https://t.me/BotFather) (`/newbot`) e scrivi il suo @username
@@ -101,7 +101,7 @@ e gli avvisi del budget (Impostazioni → Telegram).
 
 ## Dove sono i dati
 
-Mac: `~/Library/Application Support/FinanceTracker`. Windows: `%APPDATA%\FinanceTracker`.
+Mac: `~/Library/Application Support/Cheapy`. Windows: `%APPDATA%\Cheapy`.
 Contiene impostazioni, estratti mensili, revisioni e sessione Telegram, separati dal programma: aggiornare o
 reinstallare non li tocca. Solo il tuo utente può leggerli.
 
@@ -140,7 +140,7 @@ Le istruzioni per lo sviluppo (in inglese) sono nel [README inglese](README.md#d
 
 ## Licenza
 
-Copyright © 2026 gli autori di FinanceTracker. FinanceTracker è software libero: puoi ridistribuirlo e/o modificarlo secondo i
+Copyright © 2026 gli autori di Cheapy. Cheapy è software libero: puoi ridistribuirlo e/o modificarlo secondo i
 termini della [GNU General Public License v3.0](LICENSE). È distribuito nella speranza che sia utile, ma **senza
 alcuna garanzia**; i dettagli sono nella licenza.
 

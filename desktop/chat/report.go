@@ -12,7 +12,7 @@ import (
 
 	"github.com/gotd/td/tg"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // SendToBot writes `text` to the bot `username`, which must really be a bot (not a person).

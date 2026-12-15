@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // The app in English: texts, formats, commands and Excel files; files written in one language must

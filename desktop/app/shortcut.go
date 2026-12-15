@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"FinanceTracker/chat"
-	"FinanceTracker/core"
-	"FinanceTracker/i18n"
+	"Cheapy/chat"
+	"Cheapy/core"
+	"Cheapy/i18n"
 )
 
 // docURL: a guide in docs/ on GitHub, in the language of the app (key: its file name per language).
@@ -23,7 +23,7 @@ func docURL(key string) string {
 }
 
 // ShortcutFile: the signed generic shortcut, attached to every release by release.yml.
-const ShortcutFile = "FinanceTracker.shortcut"
+const ShortcutFile = "Cheapy.shortcut"
 
 // shortcutDownload: the shortcut of this very version (a beta is not "latest"); a dev build takes the latest.
 func shortcutDownload() string {
@@ -122,10 +122,10 @@ func (a *App) ConfigureShortcut(username string) (*Shortcut, error) {
 
 // iPhone profile (v2): the first import answer of the shortcut. It holds the chat, the expected bot (name
 // and id: the shortcut checks the pasted token belongs to it), language and categories. Never the token.
-const ProfileType = "financetracker.iphone"
+const ProfileType = "cheapy.iphone"
 
 // ProfileVersion: the one the signed template accepts (checked by TestShortcutTemplate).
-const ProfileVersion = 2
+const ProfileVersion = 3
 
 type profile struct {
 	Type       string   `json:"type"`

@@ -12,12 +12,15 @@ import (
 	"strings"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
-// HomeDir is where the user's data lives (%APPDATA%\FinanceTracker on Windows), and can be moved with
-// FINANCETRACKER_HOME (used by development and tests with the fake data).
+// HomeDir is where the user's data lives (%APPDATA%\Cheapy on Windows), and can be moved with
+// CHEAPY_HOME (used by development and tests with the fake data).
 func HomeDir() string {
+	if h := os.Getenv("CHEAPY_HOME"); h != "" {
+		return h
+	}
 	if h := os.Getenv("FINANCETRACKER_HOME"); h != "" {
 		return h
 	}
@@ -27,7 +30,20 @@ func HomeDir() string {
 		home, _ := os.UserHomeDir()
 		base = filepath.Join(home, ".config")
 	}
-	return filepath.Join(base, "FinanceTracker")
+	return dataHome(base)
+}
+
+func dataHome(base string) string {
+	current := filepath.Join(base, "Cheapy")
+	if _, err := os.Lstat(current); !os.IsNotExist(err) {
+		return current
+	}
+	// Reuse existing data and the same process lock, including if an older app is still installed.
+	legacy := filepath.Join(base, "FinanceTracker")
+	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
+		return legacy
+	}
+	return current
 }
 
 // Settings: the JSON names are those of the first (Python) version and must not change.

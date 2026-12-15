@@ -24,7 +24,7 @@ func TestReportText(t *testing.T) {
 
 func TestReportsEnabled(t *testing.T) {
 	defer func(v string) { ReportBot = v }(ReportBot)
-	for name, want := range map[string]bool{"": false, "FinanceTrackerReportsBot": true, "ft_reports_bot": true,
+	for name, want := range map[string]bool{"": false, "CheapyReportsBot": true, "ft_reports_bot": true,
 		"someone": false, "bad name_bot": false, "@ft_bot": false, "ab_bot": true} {
 		ReportBot = name
 		if reportsEnabled() != want {

@@ -7,7 +7,7 @@ import (
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // createChannel creates a private broadcast channel owned by the account; call it inside withCtx.

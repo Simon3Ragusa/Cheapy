@@ -14,7 +14,7 @@ const web: Backend = new Proxy({}, {
     let r: Response
     try {
       r = await fetch(`/api/${name}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-FinanceTracker': '1' }, body: JSON.stringify(args),
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cheapy': '1' }, body: JSON.stringify(args),
       })
     } catch {
       throw new Error(t('api.not_responding'))
@@ -29,7 +29,7 @@ const web: Backend = new Proxy({}, {
 export async function prepare(): Promise<Mode> {
   if (activeMode === 'window') return activeMode
   try {
-    const r = await fetch('/api/Info', { method: 'POST', headers: { 'X-FinanceTracker': '1' }, body: '[]' })
+    const r = await fetch('/api/Info', { method: 'POST', headers: { 'X-Cheapy': '1' }, body: '[]' })
     if (r.ok && (await r.json()).result) activeMode = 'web'
   } catch { /* preview */ }
   return activeMode
@@ -65,7 +65,7 @@ export interface Info { data_dir: string; statements_dir: string; first_run: boo
 export const info = (): Promise<Info> => inApp() ? call('Info')
   : Promise.resolve({ data_dir: '(preview)', statements_dir: '(preview)', first_run: new URLSearchParams(location.search).has('wizard'),
     version: 'preview', language: new URLSearchParams(location.search).get('lang') ?? '', reports: true,
-    safety: 'https://github.com/Simon3Ragusa/FinanceTracker/blob/main/docs/sicurezza.md', beta_updates: false, bank: false })
+    safety: 'https://github.com/Simon3Ragusa/Cheapy/blob/main/docs/sicurezza.md', beta_updates: false, bank: false })
 export const setLanguage = (lang: string) => inApp() ? call<void>('SetLanguage', lang) : Promise.resolve()
 
 // ---- transactions
@@ -102,6 +102,7 @@ export const completeSetup = (c: { settings: SettingsIn; categories: Category[];
 // ---- Telegram
 export interface TelegramStatus { configured: boolean; connected: boolean; user: string; chat: string; chat_type?: TelegramChat['type']; error: string; has_chat?: boolean; channel_pending?: boolean }
 export interface TelegramChat { id: number; name: string; type: 'user' | 'saved' | 'group' | 'channel' }
+export const telegramSaveCredentials = (apiID: string, apiHash: string) => call<void>('TelegramSaveCredentials', apiID, apiHash)
 export const telegramStatus = () => inApp() ? call<TelegramStatus>('TelegramStatus')
   : Promise.resolve({ configured: false, connected: false, user: '', chat: '', error: '' })
 /** QR login: the codes arrive with the event 'telegram-qr'; true if the account then needs its password. */
@@ -170,7 +171,7 @@ export async function waitForRestart(version: string) {
   for (let i = 0; i < 120; i++) {
     await new Promise((ok) => setTimeout(ok, 500))
     try {
-      const r = await fetch('/api/Info', { method: 'POST', headers: { 'X-FinanceTracker': '1' }, body: '[]' })
+      const r = await fetch('/api/Info', { method: 'POST', headers: { 'X-Cheapy': '1' }, body: '[]' })
       if (r.ok && (await r.json()).result?.version === version) { location.reload(); return }
     } catch { /* still off */ }
   }
@@ -196,7 +197,7 @@ export const sendReport = (month: string) => call<void>('SendReport', month)
 // ---- problem reports (to the developer, through Telegram)
 export interface ReportIn { description: string; technical: boolean }
 export const reportPreview = (r: ReportIn) => inApp() ? call<string>('ReportPreview', r)
-  : Promise.resolve(`#FinanceTracker-report\n${r.description.trim()}${r.technical ? '\n---\nVersione preview · web · lingua it' : ''}`)
+  : Promise.resolve(`#Cheapy-report\n${r.description.trim()}${r.technical ? '\n---\nVersione preview · web · lingua it' : ''}`)
 export const reportProblem = (r: ReportIn) => call<void>('ReportProblem', r)
 export const openExcel = (month: string) => call<void>('OpenExcel', month)
 export const openStatementsDir = () => call<void>('OpenStatementsDir')

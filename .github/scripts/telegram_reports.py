@@ -20,7 +20,7 @@ import sys
 import urllib.error
 import urllib.request
 
-MARKER = "#FinanceTracker-report"
+MARKERS = ("#Cheapy-report", "#FinanceTracker-report")
 MAX_PER_RUN = 10
 MAX_PER_SENDER = 3
 MAX_BODY = 4000
@@ -50,8 +50,8 @@ def fence(text):
     return "```text\n" + text.replace("```", "`​``") + "\n```"
 
 
-def issue(text):
-    body = text[len(MARKER):].strip()[:MAX_BODY]
+def issue(text, marker):
+    body = text[len(marker):].strip()[:MAX_BODY]
     description, _, technical = body.partition("\n---\n")
     first = description.strip().splitlines()[0] if description.strip() else "?"
     title = "[Segnalazione] " + (first[:70] + "…" if len(first) > 70 else first)
@@ -92,10 +92,11 @@ def main():
         if not private or not sender or (m.get("from") or {}).get("is_bot"):
             last_done = u["update_id"]
             continue
-        if not text.startswith(MARKER):
+        marker = next((m for m in MARKERS if text.startswith(m)), None)
+        if marker is None:
             if text != "/start":
                 telegram("sendMessage", chat_id=m["chat"]["id"],
-                         text="Questo bot riceve solo le segnalazioni inviate dall'app FinanceTracker "
+                         text="Questo bot riceve solo le segnalazioni inviate dall'app Cheapy "
                               "(Impostazioni → Generale → Segnala un problema).")
             last_done = u["update_id"]
             continue
@@ -104,7 +105,7 @@ def main():
         if per_sender.get(sender, 0) >= MAX_PER_SENDER:
             last_done = u["update_id"]  # dropped: too many from the same person in one run
             continue
-        title, body = issue(text)
+        title, body = issue(text, marker)
         try:
             n = github("/issues", {"title": title, "body": body})["number"]
         except urllib.error.HTTPError as e:

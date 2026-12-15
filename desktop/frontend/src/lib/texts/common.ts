@@ -1,7 +1,7 @@
 // Texts shared by the whole interface: [Italian, English].
 export const common = {
-  'api.not_responding': ['FinanceTracker non risponde: hai chiuso la finestra del Terminale? Riaprila dal collegamento sul desktop.',
-    'FinanceTracker is not responding: did you close the Terminal window? Open it again from the shortcut on the desktop.'],
+  'api.not_responding': ['Cheapy non risponde: hai chiuso la finestra del Terminale? Riaprila dal collegamento sul desktop.',
+    'Cheapy is not responding: did you close the Terminal window? Open it again from the shortcut on the desktop.'],
   'api.preview_only': ['Disponibile solo nell’app: qui stai guardando l’anteprima con i dati finti.',
     'Only available in the app: here you are looking at the preview with fake data.'],
   'chart.in_total': ['in totale', 'in total'],
@@ -9,7 +9,7 @@ export const common = {
   'outcome.tight': ['Sotto l’obiettivo', 'Below the goal'],
   'outcome.red': ['Verso il rosso', 'Heading into the red'],
   'budget.total': ['Totale spese', 'Total expenses'],
-  'app.already_open': ['FinanceTracker è già aperto', 'FinanceTracker is already open'],
+  'app.already_open': ['Cheapy è già aperto', 'Cheapy is already open'],
   'app.cannot_read': ['Non riesco a leggere i dati', 'I cannot read the data'],
   'common.close': ['Chiudi', 'Close'],
   'common.cancel': ['Annulla', 'Cancel'],

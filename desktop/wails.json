@@ -1,13 +1,14 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "FinanceTracker",
-  "outputfilename": "FinanceTracker",
+  "name": "Cheapy",
+  "outputfilename": "Cheapy",
   "frontend:install": "npm install",
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
+  "info": { "productName": "Cheapy" },
   "author": {
-    "name": "FinanceTracker",
+    "name": "Cheapy",
     "email": ""
   }
 }

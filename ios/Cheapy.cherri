@@ -1,13 +1,13 @@
 #include 'actions/text'
 #include 'actions/web'
 
-#define name FinanceTracker
+#define name Cheapy
 #define color green
 #define glyph creditCard
 
 // Generic template: no personal data and no token. The two answers below are filled in on the iPhone when
 // the user imports it and stay only in that configured copy.
-#question profileAnswer "Incolla il codice di configurazione di FinanceTracker (il più recente nei Messaggi salvati) / Paste the FinanceTracker setup code (the newest in Saved Messages)" ""
+#question profileAnswer "Incolla il codice di configurazione di Cheapy (il più recente nei Messaggi salvati) / Paste the Cheapy setup code (the newest in Saved Messages)" ""
 #question replyAnswer "Incolla tutta la risposta di BotFather con il token / Paste the whole BotFather reply with the token" ""
 
 const setup = text(profileAnswer)
@@ -21,12 +21,12 @@ const botID = getValue(profile, "bot_id")
 const botName = getValue(profile, "bot")
 const choices = getValue(profile, "categories")
 
-if profileType.text != "financetracker.iphone" {
-    alert("Il primo campo non è un codice di FinanceTracker. Reinstalla il comando e incolla il codice più recente dei Messaggi salvati. / The first answer is not a FinanceTracker code. Reinstall the shortcut and paste the newest code from Saved Messages.")
+if profileType.text != "cheapy.iphone" {
+    alert("Il primo campo non è un codice di Cheapy. Reinstalla il comando e incolla il codice più recente dei Messaggi salvati. / The first answer is not a Cheapy code. Reinstall the shortcut and paste the newest code from Saved Messages.")
     stop()
 }
-if version.number != 2 {
-    alert("Codice di un’altra versione. In FinanceTracker (Impostazioni → Telegram) invia di nuovo il codice e reinstalla il comando. / Code from another version. In FinanceTracker (Settings → Telegram) send the code again and reinstall the shortcut.")
+if version.number != 3 {
+    alert("Codice di un’altra versione. In Cheapy (Impostazioni → Telegram) invia di nuovo il codice e reinstalla il comando. / Code from another version. In Cheapy (Settings → Telegram) send the code again and reinstall the shortcut.")
     stop()
 }
 const chatText = text("{chat}")
@@ -71,33 +71,31 @@ const locale = getValue(profile, "locale")
 @categoryPrompt = "Categoria"
 @amountPrompt = "Importo"
 @notePrompt = "Nota (facoltativa)"
-@sent = "Movimento inviato"
-@testText = "📒 FinanceTracker: prova dal comando iPhone. Messaggio ignorato dall’importazione."
+@testText = "📒 Cheapy: prova dal comando iPhone. Messaggio ignorato dall’importazione."
 @testSent = "Prova inviata: controlla la chat delle spese."
 @testConfirm = "Inviare un messaggio di prova alla chat delle spese?"
 @badToken = "Telegram non accetta il token: forse è stato revocato. Reinstalla il comando con la risposta più recente di BotFather."
 @wrongBot = "Il token non è di @{botName}. Reinstalla il comando con la risposta di BotFather per @{botName}."
-@refused = "Telegram ha rifiutato l’invio, niente è stato registrato. In FinanceTracker → Impostazioni → Telegram aggiungi di nuovo il bot alla chat. Dettaglio:"
+@refused = "Telegram ha rifiutato l’invio, niente è stato registrato. In Cheapy → Impostazioni → Telegram aggiungi di nuovo il bot alla chat. Dettaglio:"
 @unknown = "Non so se il movimento è arrivato. Controlla la chat delle spese prima di riprovare, per non registrarlo due volte."
 if locale.text == "en" {
     @categoryPrompt = "Category"
     @amountPrompt = "Amount"
     @notePrompt = "Note (optional)"
-    @sent = "Entry sent"
-    @testText = "📒 FinanceTracker: test from the iPhone shortcut. Ignored by the import."
+    @testText = "📒 Cheapy: test from the iPhone shortcut. Ignored by the import."
     @testSent = "Test sent: check the expenses chat."
     @testConfirm = "Send a test message to the expenses chat?"
     @badToken = "Telegram does not accept the token: it may have been revoked. Reinstall the shortcut with the newest BotFather reply."
     @wrongBot = "The token is not for @{botName}. Reinstall the shortcut with the BotFather reply for @{botName}."
-    @refused = "Telegram refused to send, nothing was recorded. In FinanceTracker → Settings → Telegram add the bot to the chat again. Detail:"
+    @refused = "Telegram refused to send, nothing was recorded. In Cheapy → Settings → Telegram add the bot to the chat again. Detail:"
     @unknown = "Not sure the entry arrived. Check the expenses chat before trying again, so it is not recorded twice."
 }
 
 @message = @testText
 const launchInput = text("{ShortcutInput}")
-const isTest = matchText("^financetracker[.]test$", launchInput)
+const isTest = matchText("^cheapy[.]test$", launchInput)
 if isTest {
-    confirm(@testConfirm, "FinanceTracker")
+    confirm(@testConfirm, "Cheapy")
 } else {
     const category = chooseFromList(choices, @categoryPrompt)
     if !category {
@@ -161,7 +159,5 @@ if accepted.number != 1 {
     stop()
 }
 if isTest {
-    showNotification(@testSent, "FinanceTracker", false)
-} else {
-    showNotification(@sent, "FinanceTracker", false)
+    showNotification(@testSent, "Cheapy", false)
 }

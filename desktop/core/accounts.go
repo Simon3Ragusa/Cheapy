@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Accounts: the places where money is held or owed (a bank, cash, credit usable at one shop only, money

@@ -3,7 +3,7 @@
 // Server version: the same app, opened in the browser at http://localhost:<port>.
 // It uses neither Wails nor cgo, so it can be built for Mac from Windows too:
 //
-//	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -tags web -o FinanceTracker-server .
+//	GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -tags web -o Cheapy-server .
 //
 // It listens only on 127.0.0.1: the other computers of the network cannot reach it.
 package main
@@ -28,8 +28,8 @@ import (
 	"syscall"
 	"time"
 
-	"FinanceTracker/app"
-	"FinanceTracker/i18n"
+	"Cheapy/app"
+	"Cheapy/i18n"
 )
 
 //go:embed all:frontend/dist
@@ -37,7 +37,7 @@ var assets embed.FS
 
 // header required on the calls: a page of another site cannot add it without the CORS permission
 // (which we never give), so it cannot use the app on your behalf.
-const header = "X-FinanceTracker"
+const header = "X-Cheapy"
 
 func main() {
 	var port int

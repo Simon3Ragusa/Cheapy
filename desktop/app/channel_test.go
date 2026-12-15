@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"FinanceTracker/core"
+	"Cheapy/core"
 )
 
 // The earlier creation counts only for the same account and while no chat is chosen.

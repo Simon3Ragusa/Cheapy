@@ -1,10 +1,10 @@
-# Installs (or updates) FinanceTracker on Windows, downloading the latest version published on GitHub.
+# Installs (or updates) Cheapy on Windows, downloading the latest version published on GitHub.
 # Paste in PowerShell:
-#   irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.ps1 | iex
 # The browser version is no longer published: -Browser only explains how to switch, it installs nothing.
-# The data stays where it is (%APPDATA%\FinanceTracker): reinstalling does not touch it.
+# The data stays where it is (%APPDATA%\Cheapy): reinstalling does not touch it.
 # Messages follow the language of the system (Italian or English).
-param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\FinanceTracker'), [switch]$NoShortcuts)
+param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\Cheapy'), [switch]$NoShortcuts)
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -17,13 +17,13 @@ param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\Fi
     if ($Browser) {
         Write-Host ("`nX " + (Msg 'La versione browser non viene più pubblicata: non ho installato niente.' 'The browser version is no longer published: nothing was installed.')) -ForegroundColor Red
         Write-Host (Msg "Chiudi la versione browser (la finestra nera), poi installa l'app con:" 'Close the browser version (the black window), then install the app with:')
-        Write-Host '  irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex' -ForegroundColor Cyan
+        Write-Host '  irm https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.ps1 | iex' -ForegroundColor Cyan
         Write-Host (Msg "L'app usa la stessa cartella dei dati: niente viene spostato o cancellato." 'The app uses the same data folder: nothing is moved or deleted.')
         return
     }
 
-    $base = 'https://github.com/Simon3Ragusa/FinanceTracker/releases/latest/download'
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("FinanceTracker-" + [Guid]::NewGuid().ToString('N'))
+    $base = 'https://github.com/Simon3Ragusa/Cheapy/releases/latest/download'
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ("Cheapy-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $tmp | Out-Null
 
     function Get-ReleaseFile([string]$name) {
@@ -43,9 +43,9 @@ param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\Fi
 
         New-Item -ItemType Directory -Force $Dir | Out-Null
         $desktop = [Environment]::GetFolderPath('Desktop')
-        $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'FinanceTracker'
+        $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Cheapy'
         $sh = New-Object -ComObject WScript.Shell
-        $icon = Join-Path $Dir 'FinanceTracker.exe'
+        $icon = Join-Path $Dir 'Cheapy.exe'
 
         function Install-Program([string]$source, [string]$name, [string]$shortcut, [string]$description) {
             Write-Host ("> " + (Msg "Scarico $name" "Downloading $name")) -ForegroundColor Cyan
@@ -74,8 +74,8 @@ param([switch]$Browser, [string]$Dir = (Join-Path $env:LOCALAPPDATA 'Programs\Fi
             Write-Host ("  " + (Msg 'installato' 'installed') + ": $dest") -ForegroundColor Green
         }
 
-        Install-Program 'FinanceTracker-windows.exe' 'FinanceTracker.exe' 'FinanceTracker.lnk' 'FinanceTracker'
-        Write-Host ("`n" + (Msg 'Fatto: apri FinanceTracker dal collegamento sul Desktop o dal menu Start.' 'Done: open FinanceTracker from the shortcut on the Desktop or from the Start menu.')) -ForegroundColor Green
+        Install-Program 'Cheapy-windows.exe' 'Cheapy.exe' 'Cheapy.lnk' 'Cheapy'
+        Write-Host ("`n" + (Msg 'Fatto: apri Cheapy dal collegamento sul Desktop o dal menu Start.' 'Done: open Cheapy from the shortcut on the Desktop or from the Start menu.')) -ForegroundColor Green
         Write-Host (Msg "D'ora in poi l'app si aggiorna da sola: quando esce una versione nuova te lo propone." 'From now on the app updates itself: when a new version comes out it offers it to you.')
     } catch {
         Write-Host "`nX $($_.Exception.Message)" -ForegroundColor Red

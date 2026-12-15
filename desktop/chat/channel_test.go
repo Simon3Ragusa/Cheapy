@@ -6,8 +6,8 @@ import (
 
 	"github.com/gotd/td/tgerr"
 
-	"FinanceTracker/core"
-	"FinanceTracker/i18n"
+	"Cheapy/core"
+	"Cheapy/i18n"
 )
 
 // Only an explicit rejection proves the channel was not created.
@@ -25,7 +25,6 @@ func TestRefused(t *testing.T) {
 
 // Without a connection the create request never leaves (safe to retry); a search never clears the attempt.
 func TestExpensesChannelOffline(t *testing.T) {
-	withBuild(t, "", "")
 	c := New(t.TempDir(), core.Settings{})
 	if _, noChannel, err := c.ExpensesChannel("x", "#ft1", false); err == nil || !noChannel {
 		t.Errorf("create: %v %v", noChannel, err)

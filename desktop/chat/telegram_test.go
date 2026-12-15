@@ -10,7 +10,7 @@ import (
 
 	"github.com/gotd/td/session"
 
-	"FinanceTracker/core"
+	"Cheapy/core"
 )
 
 // After an explicit logout the legacy session is neither imported again nor touched; a new gotd session

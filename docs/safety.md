@@ -2,7 +2,7 @@
 
 **English** · [Italiano](sicurezza.md)
 
-FinanceTracker keeps your data on your computer and reads the expenses from your Telegram account. That is
+Cheapy keeps your data on your computer and reads the expenses from your Telegram account. That is
 why almost all of the safety comes down to a few habits. Here they are.
 
 ## The rules
@@ -16,7 +16,7 @@ why almost all of the safety comes down to a few habits. Here they are.
 3. **Keep the configured shortcut private**, along with any screenshots that show the bot key.
 4. **The expenses channel is yours only.** Do not add other people: they would see all your expenses.
 5. **Install and update only with the official command or from
-   [this repository's releases](https://github.com/Simon3Ragusa/FinanceTracker/releases).** The installer
+   [this repository's releases](https://github.com/Simon3Ragusa/Cheapy/releases).** The installer
    checks that the files are the original ones. Do not use copies received from others, not even a friend.
 6. **In a report, describe the problem, not your data.** Amounts, names and bank are not needed to
    understand what is wrong.
@@ -28,8 +28,8 @@ why almost all of the safety comes down to a few habits. Here they are.
 | What happened | What to do |
 |---|---|
 | You gave your Telegram code to someone | Right away: Telegram → Settings → Devices → *Terminate all other sessions*. Then turn on two-step verification (Settings → Privacy and Security). |
-| You lost or sold the computer, or someone copied the data folder | Telegram → Settings → Devices → end the "FinanceTracker" session. From then on the copy is useless. On the new computer connect Telegram again. |
-| The bot's key got out (files or screenshots shared) | In Telegram open @BotFather → `/revoke` on your bot. Delete the shortcut on the iPhone and install it again, pasting BotFather's new reply. Nothing changes in FinanceTracker. |
+| You lost or sold the computer, or someone copied the data folder | Telegram → Settings → Devices → end the "Cheapy" session. From then on the copy is useless. On the new computer connect Telegram again. |
+| The bot's key got out (files or screenshots shared) | In Telegram open @BotFather → `/revoke` on your bot. Delete the shortcut on the iPhone and install it again, pasting BotFather's new reply. Nothing changes in Cheapy. |
 | Expenses you did not write appear in the channel | A sign that the bot's key is exposed: as above. Reject the fake ones in the export. |
 | Someone sends you a "new version" of the app | Do not open it. The app offers the updates by itself. |
 

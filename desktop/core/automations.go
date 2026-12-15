@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Chat automations, run periodically while the app is open: commands (/balance, /budget, ...),

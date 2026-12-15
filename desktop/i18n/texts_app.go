@@ -5,7 +5,7 @@ package i18n
 func init() {
 	add(map[string][2]string{
 		"app.not_available":        {"non disponibile nella versione web", "not available in the web version"},
-		"app.already_open":         {"FinanceTracker è già aperto (nella finestra o nel browser): chiudi l'altra copia e riprova. Aperte insieme si sovrascriverebbero i dati a vicenda", "FinanceTracker is already open (in the window or in the browser): close the other copy and try again. Open together they would overwrite each other's data"},
+		"app.already_open":         {"Cheapy è già aperto (nella finestra o nel browser): chiudi l'altra copia e riprova. Aperte insieme si sovrascriverebbero i dati a vicenda", "Cheapy is already open (in the window or in the browser): close the other copy and try again. Open together they would overwrite each other's data"},
 		"app.choose_category":      {"scegli una categoria", "choose a category"},
 		"app.amount_positive":      {"l'importo deve essere maggiore di zero", "the amount must be greater than zero"},
 		"app.bad_month":            {"mese non valido: %q", "invalid month: %q"},
@@ -51,15 +51,15 @@ func init() {
 		"upd.cannot_write":   {"non posso scrivere in %s: rilancia il comando di installazione (%w)", "cannot write to %s: run the install command again (%w)"},
 		"upd.bad_digest":     {"il file scaricato non corrisponde all'impronta della release: aggiornamento annullato", "the downloaded file does not match the digest of the release: update cancelled"},
 		"upd.unzip":          {"estrazione non riuscita: %s", "extraction failed: %s"},
-		"upd.no_app":         {"lo zip della release non contiene FinanceTracker.app", "the release zip does not contain FinanceTracker.app"},
+		"upd.no_app":         {"lo zip della release non contiene Cheapy.app", "the release zip does not contain Cheapy.app"},
 		"upd.replace":        {"non riesco a sostituire %s: %w", "cannot replace %s: %w"},
 		"upd.install":        {"non riesco a installare la versione nuova: %w", "cannot install the new version: %w"},
-		"upd.restarting":     {"FinanceTracker si sta riavviando", "FinanceTracker is restarting"},
+		"upd.restarting":     {"Cheapy si sta riavviando", "Cheapy is restarting"},
 
 		// iPhone shortcut
 		"doc.shortcut":      {"comando-rapido.md", "iphone-shortcut.md"},
 		"doc.safety":        {"sicurezza.md", "safety.md"},
-		"bot.channel_title": {"Spese FinanceTracker", "FinanceTracker expenses"},
+		"bot.channel_title": {"Spese Cheapy", "Cheapy expenses"},
 		"app.bot_username":  {"scrivi lo username del bot (es. @spese_mario_bot), non il token: il token va solo sull'iPhone", "write the bot's username (e.g. @mario_expenses_bot), not the token: the token goes only on the iPhone"},
 		"app.bot_first":     {"aggiungi prima il bot alla chat delle spese", "add the bot to the expenses chat first"},
 		"app.saved_failed":  {"il codice potrebbe non essere arrivato (%v). Guarda prima nei Messaggi salvati: se c'è, usa il più recente; altrimenti riprova o usa «Copia codice»", "the code may not have arrived (%v). Look in Saved Messages first: if it is there, use the newest; otherwise try again or use “Copy code”"},
@@ -69,9 +69,9 @@ func init() {
 func init() {
 	add(map[string][2]string{
 		// web server (browser version)
-		"web.already_open":   {"FinanceTracker è già aperto:", "FinanceTracker is already open:"},
+		"web.already_open":   {"Cheapy è già aperto:", "Cheapy is already open:"},
 		"web.cannot_start":   {"Non riesco ad avviare il server:", "Cannot start the server:"},
-		"web.open_at":        {"FinanceTracker è aperto nel browser:", "FinanceTracker is open in the browser:"},
+		"web.open_at":        {"Cheapy è aperto nel browser:", "Cheapy is open in the browser:"},
 		"web.keep_open":      {"Lascia aperta questa finestra mentre usi l'app; chiudila per spegnerla.", "Keep this window open while you use the app; close it to shut it down."},
 		"web.unknown_action": {"azione sconosciuta", "unknown action"},
 		"web.bad_arguments":  {"argomenti non validi", "invalid arguments"},

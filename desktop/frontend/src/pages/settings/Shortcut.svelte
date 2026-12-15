@@ -20,7 +20,7 @@
   let busy = $state(false) // one action at a time: a second tap does nothing
   let error = $state('')
   let warnings = $state<string[]>([])
-  let testName = $state('FinanceTracker')
+  let testName = $state('Cheapy')
 
   // update of an existing shortcut: the step reached, kept so "Later" resumes there (null = not updating)
   const UPDATE_KEY = 'comando_aggiornamento'
@@ -76,7 +76,7 @@
   })
   const copyTestLink = () => action(async () => {
     const name = encodeURIComponent(testName.trim())
-    if (!await ClipboardSetText(`shortcuts://run-shortcut?name=${name}&input=text&text=financetracker.test`)) {
+    if (!await ClipboardSetText(`shortcuts://run-shortcut?name=${name}&input=text&text=cheapy.test`)) {
       throw new Error(t('sc.copy_error'))
     }
     notify(t('sc.download_copied'))

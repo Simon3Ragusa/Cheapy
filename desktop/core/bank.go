@@ -18,7 +18,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Import of the bank statement (CSV/XLSX) and comparison with the recorded transactions.

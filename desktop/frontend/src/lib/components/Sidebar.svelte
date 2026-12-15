@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { ArrowDownToLine, ChartNoAxesColumn, ChartSpline, Landmark, ListChecks, Moon, PiggyBank, Send, Settings, Sun, TrendingUp } from '@lucide/svelte'
-  import { app, setTheme, ui, type Page } from '../state.svelte'
+  import { ArrowDownToLine, ChartNoAxesColumn, ChartSpline, Landmark, ListChecks, PiggyBank, Send, Settings, TrendingUp } from '@lucide/svelte'
+  import { app, ui, type Page } from '../state.svelte'
   import { euro, dayMonth } from '../format'
   import { t, type Key } from '../i18n.svelte'
   import icon from '../../assets/icon.png'
@@ -23,7 +23,7 @@
   <div class="flex items-center gap-2.5 px-2 pb-6">
     <img src={icon} alt="" class="size-8" />
     <div>
-      <div class="text-[15px] font-semibold tracking-tight">FinanceTracker</div>
+      <div class="text-[15px] font-semibold tracking-tight">Cheapy</div>
       {#if d}<div class="text-xs text-muted">{t('nav.updated_to', dayMonth(d.forecast.updated_to))}</div>{/if}
     </div>
   </div>
@@ -81,11 +81,5 @@
         {ui.page === 'settings' ? 'bg-surface-2 font-medium' : 'text-fg-2 hover:bg-surface-2/60 hover:text-fg'}"
       onclick={() => (ui.page = 'settings')}
     ><Settings size={18} strokeWidth={1.8} /> {t('nav.settings')}</button>
-    <button
-      class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg-2 transition hover:bg-surface-2/60 hover:text-fg"
-      onclick={() => setTheme(ui.dark ? 'chiaro' : 'scuro')}
-    >
-      {#if ui.dark}<Sun size={18} strokeWidth={1.8} /> {t('nav.light')}{:else}<Moon size={18} strokeWidth={1.8} /> {t('nav.dark')}{/if}
-    </button>
   </div>
 </aside>

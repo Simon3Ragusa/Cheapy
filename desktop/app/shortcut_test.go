@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"FinanceTracker/core"
+	"Cheapy/core"
 )
 
 // Synthetic categories only. The profile keeps the categories the parser reads back exactly, expenses
@@ -40,7 +40,7 @@ func TestIPhoneProfile(t *testing.T) {
 	b, _ := json.Marshal(p)
 	var raw map[string]any
 	json.Unmarshal(b, &raw)
-	if raw["type"] != ProfileType || raw["v"] != 2.0 || raw["chat"] != "-1001234567890123" || raw["locale"] == "" {
+	if raw["type"] != ProfileType || raw["v"] != float64(ProfileVersion) || raw["chat"] != "-1001234567890123" || raw["locale"] == "" {
 		t.Errorf("profile: %s", b)
 	}
 	if len(raw) != 8 || !strings.HasSuffix(p.Shortcut, "/"+ShortcutFile) || strings.Contains(strings.ToLower(string(b)), "token") {
@@ -103,7 +103,7 @@ func TestShortcutUpgrade(t *testing.T) {
 
 	p, _, _ := iphoneProfile(s.Channel, cats)
 	p.Bot, p.BotID = s.BotUsername, "4242"
-	p.V = 1 // saved by an older version
+	p.V = 2 // saved by the last prerelease
 	old, _ := json.Marshal(p)
 	bm := core.TelegramState{Bookmark: core.Bookmark{MsgID: 77, Chat: s.Channel}, Discarded: []string{core.TgRef(s.Channel, 5)}}
 	if err := store.SaveTelegramState(s, bm); err != nil {
@@ -184,11 +184,15 @@ func TestNoteDelimiters(t *testing.T) {
 
 // The generic template agrees with the app: same profile version, test messages the import skips, no token.
 func TestShortcutTemplate(t *testing.T) {
-	b, err := os.ReadFile("../../ios/FinanceTracker.cherri")
+	b, err := os.ReadFile("../../ios/Cheapy.cherri")
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := string(b)
+	if strings.Count(src, "showNotification(") != 1 ||
+		!strings.HasSuffix(strings.TrimSpace(src), "if isTest {\n    showNotification(@testSent, \"Cheapy\", false)\n}") {
+		t.Error("only the explicit test should confirm a successful send")
+	}
 	p, _, _ := iphoneProfile(-100123, []core.Category{{Name: "Spesa", Type: core.Expense}})
 	if !strings.Contains(src, `version.number != `+strconv.Itoa(p.V)) || !strings.Contains(src, `"`+ProfileType+`"`) {
 		t.Error("template and profile disagree on type or version")

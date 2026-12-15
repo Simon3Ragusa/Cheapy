@@ -2,14 +2,14 @@
 
 **English** · [Italiano](PRIVACY.it.md)
 
-FinanceTracker is a program that runs on your computer. It has no accounts, no servers of its own and no
+Cheapy is a program that runs on your computer. It has no accounts, no servers of its own and no
 analytics. This page says which data leaves your computer, where it goes and what you can do about it. The rules
 to keep it safe are in [Safety and good use](docs/safety.md).
 
 ## Data that stays on your computer
 
 Settings, statements, reviews, backups and the Telegram session are saved only in the app's data folder
-(Mac: `~/Library/Application Support/FinanceTracker`, Windows: `%APPDATA%\FinanceTracker`). The developer never
+(Mac: `~/Library/Application Support/Cheapy`, Windows: `%APPDATA%\Cheapy`). Existing installations may continue using their original data folder. The developer never
 receives them.
 
 ## Data that leaves your computer

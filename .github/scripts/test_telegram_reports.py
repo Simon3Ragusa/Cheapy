@@ -54,10 +54,10 @@ class Fake:
 
 def test_reports():
     mod = load(FULL)
-    M = mod.MARKER
+    M = mod.MARKERS[0]
     f = Fake(mod, [msg(1, 7, M + "\nL'export non va\n---\nVersione 1 · x · it"), msg(2, 8, "ciao"),
                    msg(3, 9, M + "\nx", "group"), msg(4, 7, M + "\nsecondo ```chiuso``` @someone"),
-                   msg(5, 7, M + "\nterzo"), msg(6, 7, M + "\nquarto (troppi)"), msg(7, 10, M + "\naltra persona")])
+                   msg(5, 7, M + "\nterzo"), msg(6, 7, M + "\nquarto (troppi)"), msg(7, 10, mod.MARKERS[1] + "\naltra persona")])
     assert mod.main() == 0
     assert len(f.issues) == 4, f.issues  # 3 from sender 7 (the limit), 1 from sender 10; the group is ignored
     assert f.issues[0]["title"] == "[Segnalazione] L'export non va"
@@ -71,14 +71,14 @@ def test_reports():
 
 def test_github_failure_retried():
     mod = load(FULL)
-    f = Fake(mod, [msg(20, 1, mod.MARKER + "\nuno"), msg(21, 2, mod.MARKER + "\ndue")], fail_at=2)
+    f = Fake(mod, [msg(20, 1, mod.MARKERS[0] + "\nuno"), msg(21, 2, mod.MARKERS[0] + "\ndue")], fail_at=2)
     mod.main()
     assert f.confirmed == [21]  # 21 stays in the bot for the next run
 
 
 def test_never_a_public_repository():
     mod = load(FULL)
-    f = Fake(mod, [msg(1, 1, mod.MARKER + "\nuno")], private=False)
+    f = Fake(mod, [msg(1, 1, mod.MARKERS[0] + "\nuno")], private=False)
     assert mod.main() == 1
     assert f.read == 0 and not f.issues and not f.confirmed
 
@@ -86,7 +86,7 @@ def test_never_a_public_repository():
 def test_not_configured():
     for missing in FULL:
         mod = load({k: v for k, v in FULL.items() if k != missing})
-        f = Fake(mod, [msg(1, 1, mod.MARKER + "\nuno")])
+        f = Fake(mod, [msg(1, 1, mod.MARKERS[0] + "\nuno")])
         assert mod.main() == 0 and f.read == 0 and not f.issues, missing
 
 

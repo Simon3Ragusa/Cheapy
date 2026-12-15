@@ -34,8 +34,8 @@ import (
 	_ "modernc.org/sqlite"
 	"rsc.io/qr"
 
-	"FinanceTracker/core"
-	"FinanceTracker/i18n"
+	"Cheapy/core"
+	"Cheapy/i18n"
 )
 
 var ErrNotAuthenticated = i18n.Err("tg.not_authenticated")
@@ -60,23 +60,14 @@ type Client struct {
 	qrGen    int                // which QR login owns qrStop
 }
 
-// Credentials of the project's Telegram app, set by the release build (never in the code):
-// -ldflags "-X FinanceTracker/chat.BuildAppID=… -X FinanceTracker/chat.BuildAppHash=…".
-var BuildAppID, BuildAppHash string
-
 func New(home string, s core.Settings) *Client { return &Client{home: home, set: s} }
 
-// creds: the api_id/api_hash of an older installation (settings.json) win, so nothing changes for it;
-// otherwise those of the build (never written to settings.json). 0 if there are none.
+// creds returns credentials from local settings. Call with c.mu held.
 func (c *Client) creds() (int, string) {
-	if c.set.ApiID > 0 && c.set.ApiHash != "" {
+	if c.set.ApiID > 0 && c.set.ApiID <= 2147483647 && c.set.ApiHash != "" {
 		return int(c.set.ApiID), c.set.ApiHash
 	}
-	id, err := strconv.ParseInt(BuildAppID, 10, 32)
-	if err != nil || id <= 0 || BuildAppHash == "" {
-		return 0, ""
-	}
-	return int(id), BuildAppHash
+	return 0, ""
 }
 
 func (c *Client) path(ext string) string {
@@ -91,7 +82,12 @@ func (c *Client) path(ext string) string {
 }
 
 // Configured: there are credentials of the Telegram app (see creds).
-func (c *Client) Configured() bool { id, _ := c.creds(); return id != 0 }
+func (c *Client) Configured() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	id, _ := c.creds()
+	return id != 0
+}
 
 // Close drops the connection (it reopens by itself at the next request).
 func (c *Client) Close() {
@@ -134,19 +130,19 @@ func (c *Client) connect() error {
 	if c.api != nil {
 		return nil
 	}
-	if !c.Configured() {
+	id, hash := c.creds()
+	if id == 0 {
 		return i18n.Err("tg.no_credentials")
 	}
 	if err := c.importTelethon(); err != nil {
 		return i18n.Errorf("tg.session_convert", err)
 	}
-	id, hash := c.creds()
 	d := tg.NewUpdateDispatcher()
 	loggedIn := qrlogin.OnLoginToken(d)
 	cl := telegram.NewClient(id, hash, telegram.Options{
 		SessionStorage: &session.FileStorage{Path: c.path(".gotd.json")},
 		UpdateHandler:  d,
-		Device: telegram.DeviceConfig{DeviceModel: "FinanceTracker", SystemVersion: "Windows",
+		Device: telegram.DeviceConfig{DeviceModel: "Cheapy", SystemVersion: "Windows",
 			AppVersion: "2.0", LangCode: i18n.Lang(), SystemLangCode: i18n.Lang()},
 	})
 	ctx, stop := context.WithCancel(context.Background())

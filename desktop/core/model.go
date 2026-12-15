@@ -1,4 +1,4 @@
-// Package core is the heart of FinanceTracker: it reads and writes the data files (monthly Excel
+// Package core is the heart of Cheapy: it reads and writes the data files (monthly Excel
 // statements and JSON configuration) and does every calculation (balance, budget, forecast, reviews).
 // It knows nothing about the user interface.
 package core

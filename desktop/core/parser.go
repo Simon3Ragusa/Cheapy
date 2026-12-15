@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Parsing of the Telegram messages in the format `Category, amount[, note]`.

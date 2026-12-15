@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" alt="FinanceTracker logo" width="112">
+<img src="docs/assets/logo.svg" alt="Cheapy logo" width="112">
 
-# FinanceTracker
+# Cheapy
 
 **Track expenses and income from your computer, a Telegram chat or an iPhone shortcut,<br>and know every day how much you can spend until payday.**
 
-[![Release](https://img.shields.io/github/v/release/Simon3Ragusa/FinanceTracker?label=release)](https://github.com/Simon3Ragusa/FinanceTracker/releases/latest)
-[![CI](https://github.com/Simon3Ragusa/FinanceTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Simon3Ragusa/FinanceTracker/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Simon3Ragusa/Cheapy?label=release)](https://github.com/Simon3Ragusa/Cheapy/releases/latest)
+[![CI](https://github.com/Simon3Ragusa/Cheapy/actions/workflows/ci.yml/badge.svg)](https://github.com/Simon3Ragusa/Cheapy/actions/workflows/ci.yml)
 ![Windows | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-555)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
@@ -26,13 +26,13 @@ One command, once. After that the app updates itself: when a new version comes o
 **Mac**: open the Terminal (⌘ space, "Terminal") and paste:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.sh | bash
 ```
 
 **Windows**: open PowerShell (Windows key, "PowerShell") and paste:
 
 ```powershell
-irm https://raw.githubusercontent.com/Simon3Ragusa/FinanceTracker/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Simon3Ragusa/Cheapy/main/install.ps1 | iex
 ```
 
 At the first start a guided setup asks for the language, balance, pay day, categories and fixed expenses.
@@ -44,7 +44,7 @@ The same command also reinstalls or repairs the app: the data is not touched.
 
 > The app is not signed with an Apple or Microsoft certificate (they cost money). That is why it is installed
 > with a command instead of downloading the file from the browser: this way the system does not block it.
-> The command always downloads from the [releases](https://github.com/Simon3Ragusa/FinanceTracker/releases)
+> The command always downloads from the [releases](https://github.com/Simon3Ragusa/Cheapy/releases)
 > of this repository and checks their SHA-256 fingerprint.
 
 ## What it does
@@ -67,7 +67,7 @@ The same command also reinstalls or repairs the app: the data is not touched.
 
 ## Telegram and iPhone (optional)
 
-1. **Connect Telegram** (Settings → Telegram): scan the QR code with your phone (Telegram →
+1. **Connect Telegram** (Settings → Telegram): enter your own API ID and API hash once, using [Telegram’s official portal](https://my.telegram.org/apps). Then scan the QR code with your phone (Telegram →
    Settings → Devices → Link Desktop Device), or sign in with your number and code. Then choose the chat where you
    write your expenses. You can also do it later: the first setup offers it at the end.
 2. **iPhone widget**: create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and write its @username in
@@ -100,7 +100,7 @@ reminders and budget alerts (Settings → Telegram).
 
 ## Where the data is
 
-Mac: `~/Library/Application Support/FinanceTracker`. Windows: `%APPDATA%\FinanceTracker`.
+Mac: `~/Library/Application Support/Cheapy`. Windows: `%APPDATA%\Cheapy`.
 It holds settings, monthly statements, reviews and the Telegram session, separate from the program: updating
 or reinstalling does not touch it. Only your user can read it.
 
@@ -173,7 +173,7 @@ release with the `SHA256SUMS` file. The tag message becomes the note shown in th
 
 ## License
 
-Copyright © 2026 the FinanceTracker authors. FinanceTracker is free software: you can redistribute it and/or modify it under
+Copyright © 2026 the Cheapy authors. Cheapy is free software: you can redistribute it and/or modify it under
 the terms of the [GNU General Public License v3.0](LICENSE). It is distributed in the hope that it will be useful,
 but **without any warranty**; see the license for details.
 

@@ -14,7 +14,7 @@ import (
 
 	"github.com/gotd/td/tg"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 type Bot struct {
@@ -116,7 +116,7 @@ func (c *Client) ConnectBot(username string) (Chat, Bot, error) {
 			channel := &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}
 			if ch.Type == "channel" { // in a channel only admins can write
 				_, err = c.api.ChannelsEditAdmin(ctx, &tg.ChannelsEditAdminRequest{Channel: channel, UserID: user,
-					AdminRights: tg.ChatAdminRights{PostMessages: true}, Rank: "FinanceTracker"})
+					AdminRights: tg.ChatAdminRights{PostMessages: true}, Rank: "Cheapy"})
 			} else {
 				_, err = c.api.ChannelsInviteToChannel(ctx, &tg.ChannelsInviteToChannelRequest{Channel: channel,
 					Users: []tg.InputUserClass{user}})

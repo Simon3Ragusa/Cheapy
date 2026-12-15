@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"FinanceTracker/i18n"
+	"Cheapy/i18n"
 )
 
 // Spending forecast from payday to payday: how much can I spend per day until the next salary,

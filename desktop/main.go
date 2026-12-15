@@ -7,15 +7,18 @@ package main
 import (
 	"context"
 	"embed"
+	"os"
+	"path/filepath"
 	goruntime "runtime"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"FinanceTracker/app"
+	"Cheapy/app"
 )
 
 //go:embed all:frontend/dist
@@ -84,6 +87,27 @@ func fitWindow(ctx context.Context) {
 	runtime.WindowCenter(ctx)
 }
 
+// Reuse the WebView profile of the installed app so its theme preference survives the rename.
+func windowsOptions() *windows.Options {
+	if goruntime.GOOS != "windows" || os.Getenv("CHEAPY_HOME") != "" || os.Getenv("FINANCETRACKER_HOME") != "" {
+		return nil
+	}
+	base := os.Getenv("APPDATA")
+	if base == "" {
+		return nil
+	}
+	current := filepath.Join(base, "Cheapy.exe")
+	if _, err := os.Stat(current); os.IsNotExist(err) {
+		for _, name := range []string{"FinanceTracker.exe", "FinanceTracker-windows.exe"} {
+			path := filepath.Join(base, name)
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
+				return &windows.Options{WebviewUserDataPath: path}
+			}
+		}
+	}
+	return &windows.Options{WebviewUserDataPath: current}
+}
+
 func main() {
 	app.Mode = "window"
 	ui := &window{}
@@ -97,13 +121,14 @@ func main() {
 		bar.Append(menu.WindowMenu())
 	}
 	err := wails.Run(&options.App{
-		Title:            "FinanceTracker",
+		Title:            "Cheapy",
 		Width:            windowWidth,
 		Height:           windowHeight,
 		MinWidth:         windowMinWidth,
 		MinHeight:        windowMinHeight,
 		StartHidden:      true, // shown by fitWindow, already at the right size
 		Menu:             bar,
+		Windows:          windowsOptions(),
 		AssetServer:      &assetserver.Options{Assets: assets},
 		BackgroundColour: &options.RGBA{R: 246, G: 246, B: 243, A: 1},
 		OnStartup:        func(ctx context.Context) { ui.ctx = ctx; fitWindow(ctx); app.Start(a) },
