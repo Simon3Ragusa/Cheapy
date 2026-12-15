@@ -10,7 +10,8 @@
   import { notify } from '../state.svelte'
   import { i18n, t, type Key } from '../i18n.svelte'
 
-  let { status = $bindable(null) }: { status?: TelegramStatus | null } = $props()
+  let { status = $bindable(null), onFinish }: { status?: TelegramStatus | null; onFinish?: () => void } = $props()
+  let chatStep = $state(false)
   let busy = $state(false)
 
   // sign in: QR code by default (window only: in the browser the login token must not travel over the local server)
@@ -82,7 +83,7 @@
   const sendPassword = () => action(async () => { await telegramPassword(password); password = ''; await refresh(); notify(t('tg.connected')) })
   async function logOut() {
     await action(async () => {
-      await telegramLogOut(); code = ''; chats = null; await refresh()
+      await telegramLogOut(); code = ''; chats = null; chatStep = false; await refresh()
       step = qrAvailable ? 'qr' : 'phone'
     })
     if (qrAvailable && status?.configured && !status.connected) startQR()
@@ -101,6 +102,10 @@
   })
   const chatTypes: Record<TelegramChat['type'], Key> = { user: 'tg.type_user', saved: 'tg.type_saved', group: 'tg.type_group', channel: 'tg.type_channel' }
 </script>
+
+{#if onFinish && status?.configured}
+  <p class="text-xs font-medium text-muted">{t('sc.step_progress', chatStep ? 2 : 1, 2)}</p>
+{/if}
 
 {#if !status}
   <div class="mt-8 flex items-center gap-2 text-sm text-muted"><LoaderCircle size={16} class="spin" /> {t('tg.checking')}</div>
@@ -167,12 +172,16 @@
         <div class="text-sm font-medium">{t('tg.connected_as', status.user)}</div>
         <div class="text-xs text-muted">{status.chat ? t('tg.expenses_chat', status.chat) : t('tg.choose_chat_hint')}</div>
       </div>
-      <button class="btn btn-small" disabled={busy} onclick={loadChats}><MessageCircle size={14} /> {status.chat ? t('tg.change_chat') : t('tg.choose_chat')}</button>
-      <button class="btn btn-danger btn-small" disabled={busy} onclick={logOut}><LogOut size={14} /> {t('tg.log_out')}</button>
+      {#if !onFinish || chatStep}
+        <button class="btn btn-small" disabled={busy} onclick={loadChats}><MessageCircle size={14} /> {status.chat ? t('tg.change_chat') : t('tg.choose_chat')}</button>
+      {/if}
+      {#if !onFinish || !chatStep}
+        <button class="btn btn-danger btn-small" disabled={busy} onclick={logOut}><LogOut size={14} /> {t('tg.log_out')}</button>
+      {/if}
     </div>
-    <p class="hint">{t('tg.verify')}</p>
+    {#if !onFinish || !chatStep}<p class="hint">{t('tg.verify')}</p>{/if}
 
-    {#if qrAvailable && !status.has_chat}
+    {#if (!onFinish || chatStep) && qrAvailable && !status.has_chat}
       <div class="mt-3 rounded-xl border border-line p-4">
         {#if status.channel_pending}
           <!-- an earlier creation had no sure answer: look for that channel, never create a second one blindly -->
@@ -212,6 +221,17 @@
         </div>
       </div>
       <p class="hint">{t('tg.chat_advice')}</p>
+    {/if}
+
+    {#if onFinish}
+      <div class="mt-4 flex justify-end gap-2">
+        {#if chatStep}
+          <button type="button" class="btn btn-small" disabled={busy} onclick={() => { chatStep = false; chats = null }}>{t('sc.up_back')}</button>
+          <button type="button" class="btn btn-primary btn-small" disabled={busy || !status.chat} onclick={onFinish}>{t('sc.up_done')}</button>
+        {:else}
+          <button type="button" class="btn btn-primary btn-small" disabled={busy} onclick={() => (chatStep = true)}>{t('sc.up_next')}</button>
+        {/if}
+      </div>
     {/if}
   {/if}
 {/if}

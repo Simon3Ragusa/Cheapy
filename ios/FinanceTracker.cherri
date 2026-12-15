@@ -72,9 +72,9 @@ const locale = getValue(profile, "locale")
 @amountPrompt = "Importo"
 @notePrompt = "Nota (facoltativa)"
 @sent = "Movimento inviato"
-@testItem = "🧪 Prova invio (non è un movimento)"
 @testText = "📒 FinanceTracker: prova dal comando iPhone. Messaggio ignorato dall’importazione."
 @testSent = "Prova inviata: controlla la chat delle spese."
+@testConfirm = "Inviare un messaggio di prova alla chat delle spese?"
 @badToken = "Telegram non accetta il token: forse è stato revocato. Reinstalla il comando con la risposta più recente di BotFather."
 @wrongBot = "Il token non è di @{botName}. Reinstalla il comando con la risposta di BotFather per @{botName}."
 @refused = "Telegram ha rifiutato l’invio, niente è stato registrato. In FinanceTracker → Impostazioni → Telegram aggiungi di nuovo il bot alla chat. Dettaglio:"
@@ -84,24 +84,25 @@ if locale.text == "en" {
     @amountPrompt = "Amount"
     @notePrompt = "Note (optional)"
     @sent = "Entry sent"
-    @testItem = "🧪 Test send (not an entry)"
     @testText = "📒 FinanceTracker: test from the iPhone shortcut. Ignored by the import."
     @testSent = "Test sent: check the expenses chat."
+    @testConfirm = "Send a test message to the expenses chat?"
     @badToken = "Telegram does not accept the token: it may have been revoked. Reinstall the shortcut with the newest BotFather reply."
     @wrongBot = "The token is not for @{botName}. Reinstall the shortcut with the BotFather reply for @{botName}."
     @refused = "Telegram refused to send, nothing was recorded. In FinanceTracker → Settings → Telegram add the bot to the chat again. Detail:"
     @unknown = "Not sure the entry arrived. Check the expenses chat before trying again, so it is not recorded twice."
 }
 
-@options = choices
-@options += @testItem
-const category = chooseFromList(@options, @categoryPrompt)
-if !category {
-    stop()
-}
 @message = @testText
-const isTest = matchText("^🧪", "{category}")
-if !isTest {
+const launchInput = text("{ShortcutInput}")
+const isTest = matchText("^financetracker[.]test$", launchInput)
+if isTest {
+    confirm(@testConfirm, "FinanceTracker")
+} else {
+    const category = chooseFromList(choices, @categoryPrompt)
+    if !category {
+        stop()
+    }
     const amount = prompt(@amountPrompt, "Number")
     if amount.number <= 0 {
         alert("Inserisci un importo positivo. / Enter a positive amount.")

@@ -15,12 +15,15 @@ export type Dialog =
   | { kind: 'update' }
   | { kind: 'account'; id: string }
 
-const savedTheme = localStorage.getItem('tema') // key and values kept from the first versions
-const darkAtStart = savedTheme ? savedTheme === 'scuro' : matchMedia('(prefers-color-scheme: dark)').matches
+export type ThemePreference = 'sistema' | 'chiaro' | 'scuro'
+const systemTheme = matchMedia('(prefers-color-scheme: dark)')
+const savedTheme = localStorage.getItem('tema')
+const preference: ThemePreference = savedTheme === 'scuro' || savedTheme === 'chiaro' ? savedTheme : 'sistema'
 
 export const ui = $state({
   page: 'overview' as Page,
-  dark: darkAtStart,
+  themePreference: preference as ThemePreference,
+  dark: preference === 'sistema' ? systemTheme.matches : preference === 'scuro',
   month: '', // "YYYY-MM" selected in Overview and Budget
   dialog: null as Dialog | null,
   firstRun: false,
@@ -40,7 +43,23 @@ export function theme() {
 
 export function applyTheme() {
   document.documentElement.classList.toggle('dark', ui.dark)
-  localStorage.setItem('tema', ui.dark ? 'scuro' : 'chiaro')
+}
+
+export function setTheme(preference: ThemePreference) {
+  ui.themePreference = preference
+  localStorage.setItem('tema', preference)
+  syncDeviceTheme()
+}
+
+function syncDeviceTheme() {
+  ui.dark = ui.themePreference === 'sistema' ? systemTheme.matches : ui.themePreference === 'scuro'
+  applyTheme()
+}
+
+export function watchDeviceTheme() {
+  const listener = () => { if (ui.themePreference === 'sistema') syncDeviceTheme() }
+  systemTheme.addEventListener('change', listener)
+  return () => systemTheme.removeEventListener('change', listener)
 }
 
 export function monthKeys(): string[] {

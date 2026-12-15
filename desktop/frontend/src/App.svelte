@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { CircleAlert, RotateCcw } from '@lucide/svelte'
   import { listen, checkUpdate, inApp, info, prepare, setLanguage, type Info } from './lib/api'
-  import { app, applyTheme, reload, ui, type Page } from './lib/state.svelte'
+  import { app, applyTheme, reload, ui, watchDeviceTheme, type Page } from './lib/state.svelte'
   import { i18n, systemLang, t, type Lang } from './lib/i18n.svelte'
   import Sidebar from './lib/components/Sidebar.svelte'
   import Toasts from './lib/components/Toasts.svelte'
@@ -24,6 +24,7 @@
   let ready = $state(false)
   let bank = $state(false)
 
+  onMount(watchDeviceTheme)
   onMount(async () => {
     applyTheme()
     await prepare()

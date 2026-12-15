@@ -1,7 +1,7 @@
 <script lang="ts">
   import { saveSettings } from '../../lib/api'
   import { settingsIn } from '../../lib/settings'
-  import { app, changeLanguage, run } from '../../lib/state.svelte'
+  import { app, changeLanguage, run, setTheme, ui } from '../../lib/state.svelte'
   import { amountField, parseAmount } from '../../lib/format'
   import { i18n, LANGS, t } from '../../lib/i18n.svelte'
   import { INCOME } from '../../lib/types'
@@ -13,6 +13,7 @@
 
   const d = $derived(app.data!)
   const s = app.data!.settings
+  const themes = [['sistema', 'gen.theme_system'], ['chiaro', 'nav.light'], ['scuro', 'nav.dark']] as const
 
   let balance = $state(amountField(s.initial_balance))
   // an account missing from the initial values was added later: excluded from the starting balance
@@ -64,6 +65,17 @@
       {/each}
     </div>
     <p class="hint">{t('gen.language_hint')}</p>
+  </fieldset>
+
+  <fieldset>
+    <legend class="mb-2 text-sm font-medium">{t('gen.theme')}</legend>
+    <div class="flex w-fit flex-wrap rounded-lg bg-surface-2 p-0.5 text-sm font-medium">
+      {#each themes as [value, label] (value)}
+        <button type="button" aria-pressed={ui.themePreference === value}
+          class="rounded-md px-4 py-1.5 transition {ui.themePreference === value ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}"
+          onclick={() => setTheme(value)}>{t(label)}</button>
+      {/each}
+    </div>
   </fieldset>
 
   <fieldset>

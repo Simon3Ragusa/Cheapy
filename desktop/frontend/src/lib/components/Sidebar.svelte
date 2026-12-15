@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ArrowDownToLine, ChartNoAxesColumn, ChartSpline, Landmark, ListChecks, Moon, PiggyBank, Send, Settings, Sun, TrendingUp } from '@lucide/svelte'
-  import { applyTheme, app, ui, type Page } from '../state.svelte'
+  import { app, setTheme, ui, type Page } from '../state.svelte'
   import { euro, dayMonth } from '../format'
   import { t, type Key } from '../i18n.svelte'
   import icon from '../../assets/icon.png'
@@ -83,7 +83,7 @@
     ><Settings size={18} strokeWidth={1.8} /> {t('nav.settings')}</button>
     <button
       class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg-2 transition hover:bg-surface-2/60 hover:text-fg"
-      onclick={() => { ui.dark = !ui.dark; applyTheme() }}
+      onclick={() => setTheme(ui.dark ? 'chiaro' : 'scuro')}
     >
       {#if ui.dark}<Sun size={18} strokeWidth={1.8} /> {t('nav.light')}{:else}<Moon size={18} strokeWidth={1.8} /> {t('nav.dark')}{/if}
     </button>
