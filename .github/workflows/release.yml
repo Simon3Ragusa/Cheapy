@@ -26,7 +26,7 @@ jobs:
       - run: go test ./app/... ./chat/... ./core/...   # the main package needs the built frontend
       - name: Build
         env:
-          REPORT_BOT: "${{ vars.REPORT_BOT }}"   # reports bot: see reports.yml
+          REPORT_BOT: "${{ vars.REPORT_BOT || secrets.REPORT_BOT }}"   # public bot username only (see reports.yml)
         run: |
           REPORT_BOT="${REPORT_BOT#@}"
           if [[ -n "$REPORT_BOT" && ! "$REPORT_BOT" =~ ^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$ ]]; then
@@ -53,7 +53,7 @@ jobs:
       - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
       - name: Build
         env:
-          REPORT_BOT: "${{ vars.REPORT_BOT }}"   # reports bot: see reports.yml
+          REPORT_BOT: "${{ vars.REPORT_BOT || secrets.REPORT_BOT }}"   # public bot username only (see reports.yml)
         run: |
           REPORT_BOT="${REPORT_BOT#@}"
           if [[ -n "$REPORT_BOT" && ! "$REPORT_BOT" =~ ^[A-Za-z][A-Za-z0-9_]{1,28}[Bb][Oo][Tt]$ ]]; then
