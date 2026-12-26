@@ -8,12 +8,14 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: ['test/macos-legacy-update']
 
 permissions:
   contents: read
 
 jobs:
   windows:
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
     defaults: { run: { working-directory: desktop, shell: bash } }
     steps:
@@ -72,6 +74,7 @@ jobs:
             echo "REPORT_BOT is not a valid bot username (letters, digits, _; it ends with bot)"; exit 1
           fi
           V="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then V=2.1.1; fi
           node -e 'const fs = require("node:fs"); const file = "wails.json"; const config = JSON.parse(fs.readFileSync(file, "utf8")); config.info.productVersion = process.argv[1]; fs.writeFileSync(file, JSON.stringify(config));' "${V%%-*}"
           FLAGS="-s -w -X Cheapy/app.Version=$V -X Cheapy/app.ReportBot=$REPORT_BOT"
           wails build -clean -trimpath -platform darwin/universal -ldflags "$FLAGS"
@@ -80,6 +83,38 @@ jobs:
           mkdir -p ../out
           ditto -c -k --keepParent build/bin/Cheapy.app ../out/Cheapy-mac.zip
           productbuild --component build/bin/Cheapy.app /Applications ../out/Cheapy-mac.pkg
+      - name: Package and verify the legacy macOS update
+        run: |
+          staging="$(mktemp -d)"
+          # Older updaters require this outer name before they replace the installed bundle.
+          ditto build/bin/Cheapy.app "$staging/FinanceTracker.app"
+          ditto -c -k --keepParent "$staging/FinanceTracker.app" ../out/FinanceTracker-mac.zip
+          ditto -x -k ../out/FinanceTracker-mac.zip "$staging/extracted"
+          legacy="$staging/extracted/FinanceTracker.app"
+          test -x "$legacy/Contents/MacOS/Cheapy"
+          cmp build/bin/Cheapy.app/Contents/MacOS/Cheapy "$legacy/Contents/MacOS/Cheapy"
+          codesign --verify --deep --strict "$legacy"
+      - name: Run the Finance Tracker updater against the test build
+        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="$GITHUB_WORKSPACE"
+          staging="$(mktemp -d)"
+          git -C "$repo" fetch --depth=1 origin tag v1.3.0
+          git -C "$repo" worktree add --detach "$staging/source" v1.3.0
+          gh release download v1.3.0 --repo "$GITHUB_REPOSITORY" --pattern FinanceTracker-mac.zip --dir "$staging"
+          ditto -x -k "$staging/FinanceTracker-mac.zip" "$staging/installed"
+          installed="$staging/installed/FinanceTracker.app"
+          test -x "$installed/Contents/MacOS/FinanceTracker"
+          cp "$repo/.github/scripts/legacy_mac_update_test.go" "$staging/source/desktop/app/legacy_mac_update_test.go"
+          cd "$staging/source/desktop"
+          go test -c ./app -o "$installed/Contents/MacOS/legacy-update.test"
+          LEGACY_UPDATE_ASSET="$repo/out/FinanceTracker-mac.zip" \
+            "$installed/Contents/MacOS/legacy-update.test" -test.run '^TestLegacyMacReleaseUpdate$' -test.v
+          test -x "$installed/Contents/MacOS/Cheapy"
+          codesign --verify --deep --strict "$installed"
+          cmp "$repo/desktop/build/bin/Cheapy.app/Contents/MacOS/Cheapy" "$installed/Contents/MacOS/Cheapy"
       - name: Verify the macOS installer
         run: |
           sudo installer -allowUntrusted -pkg ../out/Cheapy-mac.pkg -target /
@@ -88,6 +123,7 @@ jobs:
         with: { name: mac, path: out/*, if-no-files-found: error }
 
   release:
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions:
@@ -104,8 +140,8 @@ jobs:
             echo "::error::$f is missing or not signed (see ios/README.md)"; exit 1
           fi
           cp "$f" out/
-      - name: Package assets for older in-app updaters
-        run: python3 .github/scripts/legacy_update_assets.py out
+      - name: Package the legacy Windows update
+        run: cp out/Cheapy-windows.exe out/FinanceTracker-windows.exe
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
